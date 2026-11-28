@@ -34,28 +34,31 @@ let usuarioAtual = null;
 let ciclosLista = [];
 let cicloAtivo = null;
 let participacoesCache = [];
+let todosResultadosHistoricos = [];
+let perfisLista = [];
+let avaliacoesSelecaoCiclo = [];
+let avaliacoesJulgadoraCiclo = [];
 let minhasAvaliacoesSelecao = {};
 let minhasAvaliacoesJulgadora = {};
 let fotosPorParticipacao = {};
 let participacaoFotosAtualId = null;
 
-// Inicialização
 document.addEventListener('DOMContentLoaded', async () => {
     usuarioAtual = await AuthService.obterUsuarioLogado(true);
     if (!usuarioAtual) return;
 
-    configurarCabecalhoEAbas();
+    configurarInterfacePorPerfil();
     await carregarCiclos();
 });
 
 function mostrarToast(msg, tipo = 'sucesso') {
     const toast = document.getElementById('toast');
     toast.textContent = msg;
-    toast.className = `fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white ${
+    toast.className = `fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white no-print ${
         tipo === 'erro' ? 'bg-red-600' : 'bg-emerald-600'
     }`;
     toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 4000);
+    setTimeout(() => toast.classList.add('hidden'), 4500);
 }
 
 function fecharModal(id) {
@@ -63,35 +66,69 @@ function fecharModal(id) {
 }
 
 // ==============================================================================
-// 1. CONTROLE DE PERFIS E NAVEGAÇÃO
+// 1. OTIMIZAÇÃO DE INTERFACE POR PERFIL DE USUÁRIO
 // ==============================================================================
-function configurarCabecalhoEAbas() {
+function configurarInterfacePorPerfil() {
     document.getElementById('user-nome-guerra').textContent = `${usuarioAtual.posto_graduacao} ${usuarioAtual.nome_guerra}`;
     const labelsPerfil = {
-        admin: 'Administrador',
-        comissao_selecao: `Comissão de Seleção (${usuarioAtual.omr})`,
-        comissao_julgadora: 'Comissão Julgadora',
+        admin: 'Administrador do Sistema',
+        comissao_selecao: `Comissão de Avaliação • OMR ${usuarioAtual.omr}`,
+        comissao_julgadora: 'Membro da Comissão Julgadora',
         presidente_julgadora: 'Presidente da Comissão Julgadora'
     };
     document.getElementById('user-perfil-badge').textContent = labelsPerfil[usuarioAtual.perfil] || usuarioAtual.perfil;
 
     const p = usuarioAtual.perfil;
+    const btnAdmin = document.querySelector('[data-tab="tab-admin"]');
     const btnSelecao = document.querySelector('[data-tab="tab-selecao"]');
     const btnJulgadora = document.querySelector('[data-tab="tab-julgadora"]');
-    const btnAdmin = document.querySelector('[data-tab="tab-admin"]');
+    const btnResultados = document.querySelector('[data-tab="tab-resultados"]');
+    const btnRelatorios = document.querySelector('[data-tab="tab-relatorios"]');
 
-    if (p === 'admin' || p === 'comissao_selecao') btnSelecao.classList.remove('hidden');
-    if (p === 'admin' || p === 'comissao_julgadora' || p === 'presidente_julgadora') btnJulgadora.classList.remove('hidden');
-    if (p === 'admin') btnAdmin.classList.remove('hidden');
+    // Exibe apenas as abas pertinentes a cada perfil
+    if (p === 'admin') {
+        btnAdmin.classList.remove('hidden');
+        btnSelecao.classList.remove('hidden');
+        btnJulgadora.classList.remove('hidden');
+        btnResultados.classList.remove('hidden');
+        btnRelatorios.classList.remove('hidden');
+        ativarAba('tab-admin');
+    } else if (p === 'comissao_selecao') {
+        btnSelecao.classList.remove('hidden');
+        btnRelatorios.classList.remove('hidden');
+        configurarFiltrosSelecaoPorOMR();
+        ativarAba('tab-selecao');
+    } else if (p === 'comissao_julgadora' || p === 'presidente_julgadora') {
+        btnJulgadora.classList.remove('hidden');
+        btnResultados.classList.remove('hidden');
+        btnRelatorios.classList.remove('hidden');
+        ativarAba('tab-julgadora');
+    }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => ativarAba(btn.dataset.tab));
     });
+}
 
-    // Aba inicial padrão conforme perfil
-    if (p === 'comissao_selecao') ativarAba('tab-selecao');
-    else if (p === 'comissao_julgadora' || p === 'presidente_julgadora') ativarAba('tab-julgadora');
-    else ativarAba('tab-resultados');
+function configurarFiltrosSelecaoPorOMR() {
+    const badgeOmr = document.getElementById('badge-omr-selecao');
+    const selectVila = document.getElementById('filtro-selecao-vila');
+    const selectCat = document.getElementById('filtro-selecao-categoria');
+
+    badgeOmr.textContent = `Jurisdição: ${usuarioAtual.omr}`;
+    selectVila.innerHTML = '';
+
+    if (usuarioAtual.omr === 'CIABA') {
+        selectVila.add(new Option('Vila Naval CIABA', 'CIABA'));
+        selectCat.value = 'PNR_PADRAO';
+        selectCat.classList.add('hidden'); // CIABA só concorre a PNR Padrão
+    } else {
+        selectVila.add(new Option('Todas as Vilas (BNVC)', 'TODAS'));
+        selectVila.add(new Option('Vila Naval Espadarte', 'ESPADARTE'));
+        selectVila.add(new Option('Vila Naval Albatroz', 'ALBATROZ'));
+        selectVila.add(new Option('Vila Naval Veleiro', 'VELEIRO'));
+        selectVila.add(new Option('Vila Naval UMI', 'UMI'));
+    }
 }
 
 function ativarAba(tabId) {
@@ -106,6 +143,10 @@ function ativarAba(tabId) {
     if (activeBtn) {
         activeBtn.classList.add('bg-blue-950', 'text-white');
         activeBtn.classList.remove('text-blue-100');
+    }
+
+    if (tabId === 'tab-relatorios') {
+        gerarRelatorioHistorico();
     }
 }
 
@@ -127,24 +168,26 @@ async function carregarCiclos() {
     ciclosLista = data || [];
     const selectCiclo = document.getElementById('select-ciclo');
     const selectAnterior = document.getElementById('ciclo-anterior');
+    const selectRelCiclo = document.getElementById('rel-ciclo');
 
     selectCiclo.innerHTML = '';
     selectAnterior.innerHTML = '<option value="">Nenhum</option>';
+    selectRelCiclo.innerHTML = '<option value="TODOS">Todos os Ciclos Registrados</option>';
 
     if (ciclosLista.length === 0) {
         selectCiclo.innerHTML = '<option value="">Nenhum ciclo criado</option>';
         document.getElementById('header-subtitulo').textContent = 'Aguardando criação de ciclo pelo Administrador';
         if (usuarioAtual.perfil === 'admin') {
-            ativarAba('tab-admin');
             await carregarUsuariosAdmin();
+            renderizarDashboardAdmin();
         }
         return;
     }
 
     ciclosLista.forEach(c => {
-        const opt = new Option(c.descricao, c.id);
-        selectCiclo.add(opt);
+        selectCiclo.add(new Option(c.descricao, c.id));
         selectAnterior.add(new Option(c.descricao, c.id));
+        selectRelCiclo.add(new Option(c.descricao, c.id));
     });
 
     selectCiclo.onchange = () => selecionarCiclo(selectCiclo.value);
@@ -164,7 +207,6 @@ async function selecionarCiclo(cicloId) {
     document.getElementById('header-subtitulo').textContent = `${cicloAtivo.descricao} • ${nomesFase[cicloAtivo.fase_atual]}`;
     document.getElementById('badge-fase-ciclo').textContent = nomesFase[cicloAtivo.fase_atual];
 
-    // Controla visibilidade do botão de novo cadastro conforme fase
     const btnNovo = document.getElementById('btn-novo-imovel');
     if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO' || usuarioAtual.perfil === 'admin') {
         btnNovo.classList.remove('hidden');
@@ -176,60 +218,329 @@ async function selecionarCiclo(cicloId) {
 }
 
 async function carregarDadosDoCiclo() {
-    // 1. View consolidada de participações e médias
-    const { data: resData } = await supabaseClient
+    // 1. Todos os resultados históricos (para relatórios e ciclo ativo)
+    const { data: allRes } = await supabaseClient
         .from('vw_resultados_consolidados')
         .select('*')
-        .eq('ciclo_id', cicloAtivo.id)
         .order('identificacao', { ascending: true });
 
-    participacoesCache = resData || [];
+    todosResultadosHistoricos = allRes || [];
+    participacoesCache = todosResultadosHistoricos.filter(r => r.ciclo_id === cicloAtivo.id);
 
-    // 2. Minhas avaliações da Fase 1
-    const { data: selData } = await supabaseClient
-        .from('avaliacoes_selecao')
-        .select('*')
-        .eq('avaliador_id', usuarioAtual.id);
-
-    minhasAvaliacoesSelecao = {};
-    (selData || []).forEach(a => { minhasAvaliacoesSelecao[a.participacao_id] = a; });
-
-    // 3. Minhas avaliações da Fase 2
-    const { data: julgData } = await supabaseClient
-        .from('avaliacoes_julgadora')
-        .select('*')
-        .eq('julgador_id', usuarioAtual.id);
-
-    minhasAvaliacoesJulgadora = {};
-    (julgData || []).forEach(a => { minhasAvaliacoesJulgadora[a.participacao_id] = a; });
-
-    // 4. Fotos das participações
+    // 2. Avaliações Fase 1 do ciclo
     const idsPart = participacoesCache.map(p => p.participacao_id);
+    avaliacoesSelecaoCiclo = [];
+    avaliacoesJulgadoraCiclo = [];
     fotosPorParticipacao = {};
-    if (idsPart.length > 0) {
-        const { data: fotosData } = await supabaseClient
-            .from('fotos_participacao')
-            .select('*')
-            .in('participacao_id', idsPart)
-            .order('criado_em', { ascending: true });
 
-        (fotosData || []).forEach(f => {
+    if (idsPart.length > 0) {
+        const [selRes, julgRes, fotosRes] = await Promise.all([
+            supabaseClient.from('avaliacoes_selecao').select('*').in('participacao_id', idsPart),
+            supabaseClient.from('avaliacoes_julgadora').select('*').in('participacao_id', idsPart),
+            supabaseClient.from('fotos_participacao').select('*').in('participacao_id', idsPart).order('criado_em', { ascending: true })
+        ]);
+
+        avaliacoesSelecaoCiclo = selRes.data || [];
+        avaliacoesJulgadoraCiclo = julgRes.data || [];
+
+        (fotosRes.data || []).forEach(f => {
             if (!fotosPorParticipacao[f.participacao_id]) fotosPorParticipacao[f.participacao_id] = [];
             fotosPorParticipacao[f.participacao_id].push(f);
         });
     }
 
+    minhasAvaliacoesSelecao = {};
+    avaliacoesSelecaoCiclo
+        .filter(a => a.avaliador_id === usuarioAtual.id)
+        .forEach(a => { minhasAvaliacoesSelecao[a.participacao_id] = a; });
+
+    minhasAvaliacoesJulgadora = {};
+    avaliacoesJulgadoraCiclo
+        .filter(a => a.julgador_id === usuarioAtual.id)
+        .forEach(a => { minhasAvaliacoesJulgadora[a.participacao_id] = a; });
+
+    if (usuarioAtual.perfil === 'admin') {
+        await carregarUsuariosAdmin();
+        renderizarDashboardAdmin();
+        renderizarPainelAdmin();
+    }
+
     renderizarListaSelecao();
     renderizarListaJulgadora();
     renderizarRankings();
-    if (usuarioAtual.perfil === 'admin') {
-        renderizarPainelAdmin();
+}
+
+// ==============================================================================
+// 3. CADASTRO DE USUÁRIOS DIRETO PELO SITE (ADMIN)
+// ==============================================================================
+function ajustarOMRPorPerfil() {
+    const papel = document.getElementById('usr-papel').value;
+    const omrSelect = document.getElementById('usr-omr');
+    if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora' || papel === 'admin') {
+        omrSelect.value = 'COM4DN';
+    } else {
+        omrSelect.value = 'BNVC';
+    }
+}
+
+document.getElementById('form-criar-usuario-direto').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-criar-usuario');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Criando conta...';
+
+    try {
+        const nip = document.getElementById('usr-nip').value.trim();
+        const email = document.getElementById('usr-email').value.trim().toLowerCase();
+        const password = document.getElementById('usr-senha').value;
+        const posto_graduacao = document.getElementById('usr-posto').value.trim();
+        const nome_guerra = document.getElementById('usr-guerra').value.trim().toUpperCase();
+        const nome_completo = document.getElementById('usr-completo').value.trim();
+        const perfil = document.getElementById('usr-papel').value;
+        const omr = document.getElementById('usr-omr').value;
+
+        if (!validarFormatoNIP(nip)) {
+            throw new Error('NIP inválido. Use o formato 99.9999.99.');
+        }
+
+        // Cliente secundário isolado para criar o usuário no Auth sem derrubar a sessão atual do Admin
+        const tempClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: {
+                persistSession: false,
+                autoRefreshToken: false,
+                detectSessionInUrl: false
+            }
+        });
+
+        const { data: signUpData, error: signUpError } = await tempClient.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    nip,
+                    posto_graduacao,
+                    nome_guerra,
+                    nome_completo,
+                    perfil,
+                    omr
+                }
+            }
+        });
+
+        if (signUpError) throw signUpError;
+
+        // Garante gravação na tabela public.perfis caso o trigger ainda não tenha rodado
+        if (signUpData?.user?.id) {
+            await supabaseClient.from('perfis').upsert({
+                id: signUpData.user.id,
+                nip,
+                email,
+                posto_graduacao,
+                nome_guerra,
+                nome_completo,
+                perfil,
+                omr,
+                ativo: true
+            });
+        }
+
+        mostrarToast(`Usuário ${posto_graduacao} ${nome_guerra} (NIP ${nip}) criado com sucesso!`);
+        document.getElementById('form-criar-usuario-direto').reset();
         await carregarUsuariosAdmin();
+        renderizarDashboardAdmin();
+    } catch (err) {
+        mostrarToast(err.message || 'Erro ao criar usuário.', 'erro');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Cadastrar Usuário no Sistema';
+    }
+});
+
+async function carregarUsuariosAdmin() {
+    const { data } = await supabaseClient.from('perfis').select('*').order('nome_guerra');
+    perfisLista = data || [];
+    const tbody = document.getElementById('tbody-usuarios');
+
+    const labelsPerfil = {
+        admin: 'Admin',
+        comissao_selecao: 'Avaliação (Seleção)',
+        comissao_julgadora: 'Julgadora',
+        presidente_julgadora: 'Pres. Julgadora'
+    };
+
+    tbody.innerHTML = perfisLista.map(u => `
+        <tr class="${!u.ativo ? 'bg-slate-50 opacity-60' : ''}">
+            <td class="p-2.5 font-mono text-xs font-bold">${u.nip}</td>
+            <td class="p-2.5">
+                <p class="font-bold text-slate-900">${u.posto_graduacao} ${u.nome_guerra}</p>
+                <p class="text-[11px] text-slate-500">${u.nome_completo}</p>
+            </td>
+            <td class="p-2.5 text-xs text-slate-600">${u.email}</td>
+            <td class="p-2.5 text-xs">
+                <span class="font-semibold text-blue-950">${labelsPerfil[u.perfil] || u.perfil}</span>
+                <span class="block text-[11px] text-slate-500">OMR: ${u.omr}</span>
+            </td>
+            <td class="p-2.5 text-center">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.ativo ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+                    ${u.ativo ? 'Ativo' : 'Inativo'}
+                </span>
+            </td>
+            <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+                <button onclick="enviarResetSenhaUsuario('${u.nip}')" title="Enviar link de nova senha por e-mail"
+                    class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                    <i class="fa-solid fa-key"></i>
+                </button>
+                ${u.id !== usuarioAtual.id ? `
+                    <button onclick="alternarStatusUsuario('${u.id}', ${!u.ativo})"
+                        class="px-2.5 py-1 rounded text-xs font-semibold ${u.ativo ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
+                        ${u.ativo ? 'Desativar' : 'Ativar'}
+                    </button>
+                ` : ''}
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function alternarStatusUsuario(userId, novoStatus) {
+    const { error } = await supabaseClient.from('perfis').update({ ativo: novoStatus }).eq('id', userId);
+    if (error) {
+        mostrarToast('Erro ao alterar status do usuário.', 'erro');
+        return;
+    }
+    mostrarToast(novoStatus ? 'Acesso do usuário ativado.' : 'Acesso do usuário desativado.');
+    await carregarUsuariosAdmin();
+}
+
+async function enviarResetSenhaUsuario(nip) {
+    try {
+        const emailMasc = await AuthService.recuperarSenhaPorNIP(nip);
+        mostrarToast(`E-mail de redefinição enviado para ${emailMasc}.`);
+    } catch (err) {
+        mostrarToast(err.message, 'erro');
     }
 }
 
 // ==============================================================================
-// 3. FASE 1: COMISSÃO DE SELEÇÃO (CADASTRO, FOTOS E ANEXOS AB/AC)
+// 4. DASHBOARD EXECUTIVO & QUÓRUM (ADMIN)
+// ==============================================================================
+function renderizarDashboardAdmin() {
+    const kpiContainer = document.getElementById('admin-kpis');
+    if (!cicloAtivo) {
+        kpiContainer.innerHTML = '';
+        return;
+    }
+
+    const elegiveis = participacoesCache.filter(p => p.elegivel);
+    const totalPNR = elegiveis.filter(p => p.categoria === 'PNR_PADRAO').length;
+    const totalBlocos = elegiveis.filter(p => p.categoria === 'BLOCO_PADRAO').length;
+    const impedidos = participacoesCache.filter(p => !p.elegivel).length;
+    const prazoTexto = cicloAtivo.semestre === 1
+        ? 'Notif: 30/JUN • Sel: 05/JUL • Julg: 15/JUL'
+        : 'Notif: 30/DEZ • Sel: 05/JAN • Julg: 15/JAN';
+
+    kpiContainer.innerHTML = `
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-bold uppercase text-slate-400">PNR Elegíveis no Ciclo</p>
+            <p class="text-2xl font-extrabold text-blue-950 mt-1">${totalPNR}</p>
+            <p class="text-[11px] text-slate-500 mt-1">Impedidos/Notificados: ${impedidos}</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-bold uppercase text-slate-400">Blocos Albatroz Elegíveis</p>
+            <p class="text-2xl font-extrabold text-blue-950 mt-1">${totalBlocos}</p>
+            <p class="text-[11px] text-slate-500 mt-1">Exclusivo Vila Naval Albatroz</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-bold uppercase text-slate-400">Membros Ativos</p>
+            <p class="text-2xl font-extrabold text-emerald-700 mt-1">${perfisLista.filter(u => u.ativo).length}</p>
+            <p class="text-[11px] text-slate-500 mt-1">Seleção + Julgadora + Admin</p>
+        </div>
+        <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+            <p class="text-xs font-bold uppercase text-amber-800"><i class="fa-regular fa-clock mr-1"></i>Prazos da Norma</p>
+            <p class="text-xs font-bold text-blue-950 mt-2">${prazoTexto}</p>
+            <p class="text-[11px] text-amber-800 mt-1">NORDINAVNORTE 02.4-01D</p>
+        </div>
+    `;
+
+    // Botão de importar imóveis do ciclo anterior
+    const btnImportar = document.getElementById('btn-importar-base');
+    if (cicloAtivo.ciclo_anterior_id && cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO') {
+        btnImportar.classList.remove('hidden');
+    } else {
+        btnImportar.classList.add('hidden');
+    }
+
+    // Matriz de Quórum / Progresso das Comissões
+    const painelQuorum = document.getElementById('painel-quorum-comissoes');
+    const membrosSelecao = perfisLista.filter(u => u.ativo && u.perfil === 'comissao_selecao');
+    const membrosJulgadora = perfisLista.filter(u => u.ativo && (u.perfil === 'comissao_julgadora' || u.perfil === 'presidente_julgadora'));
+
+    const linhasSel = membrosSelecao.map(m => {
+        const alvo = elegiveis.filter(p => p.omr === m.omr).length;
+        const feitos = avaliacoesSelecaoCiclo.filter(a => a.avaliador_id === m.id).length;
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border ${feitos >= alvo && alvo > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-700'}">
+            <strong>${m.posto_graduacao} ${m.nome_guerra}</strong> (${m.omr}): ${feitos}/${alvo}
+        </span>`;
+    }).join(' ');
+
+    const finalistas = elegiveis.filter(p => p.classificado_fase_2).length;
+    const linhasJulg = membrosJulgadora.map(m => {
+        const feitos = avaliacoesJulgadoraCiclo.filter(a => a.julgador_id === m.id).length;
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border ${feitos >= finalistas && finalistas > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-700'}">
+            <strong>${m.posto_graduacao} ${m.nome_guerra}</strong>: ${feitos}/${finalistas}
+        </span>`;
+    }).join(' ');
+
+    painelQuorum.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                <p class="font-bold text-slate-700 uppercase">Progresso Comissão de Avaliação (Fase 1):</p>
+                <div class="flex flex-wrap gap-1.5">${linhasSel || '<span class="text-slate-400">Nenhum avaliador cadastrado.</span>'}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                <p class="font-bold text-slate-700 uppercase">Progresso Comissão Julgadora (Fase 2):</p>
+                <div class="flex flex-wrap gap-1.5">${linhasJulg || '<span class="text-slate-400">Nenhum julgador cadastrado.</span>'}</div>
+            </div>
+        </div>
+    `;
+}
+
+async function importarImoveisCicloAnterior() {
+    if (!cicloAtivo?.ciclo_anterior_id) return;
+    if (!confirm('Deseja importar todos os imóveis e blocos do ciclo anterior para este ciclo? Os vencedores do ciclo anterior serão bloqueados automaticamente.')) return;
+
+    try {
+        const { data: anteriores } = await supabaseClient
+            .from('participacoes')
+            .select('imovel_id, imoveis(vila)')
+            .eq('ciclo_id', cicloAtivo.ciclo_anterior_id);
+
+        if (!anteriores || anteriores.length === 0) {
+            mostrarToast('Nenhum imóvel encontrado no ciclo anterior.', 'erro');
+            return;
+        }
+
+        let importados = 0;
+        for (const item of anteriores) {
+            // Respeita regra anual do CIABA (apenas 1º semestre)
+            if (item.imoveis?.vila === 'CIABA' && cicloAtivo.semestre === 2) continue;
+
+            const { error } = await supabaseClient.from('participacoes').insert({
+                ciclo_id: cicloAtivo.id,
+                imovel_id: item.imovel_id,
+                cadastrado_por: usuarioAtual.id
+            });
+            if (!error) importados++;
+        }
+
+        mostrarToast(`${importados} imóveis/blocos importados com sucesso!`);
+        await carregarDadosDoCiclo();
+    } catch (err) {
+        mostrarToast('Erro ao importar imóveis.', 'erro');
+    }
+}
+
+// ==============================================================================
+// 5. FASE 1: COMISSÃO DE AVALIAÇÃO (COM COMPRESSÃO DE IMAGENS NO NAVEGADOR)
 // ==============================================================================
 function abrirModalImovel() {
     document.getElementById('form-cadastro-imovel').reset();
@@ -246,7 +557,6 @@ function ajustarFormularioCategoria() {
     selectVila.innerHTML = '';
 
     if (cat === 'BLOCO_PADRAO') {
-        // Norma 19.2 b): Exclusivamente Vila Naval Albatroz (BNVC)
         if (usuarioAtual.perfil !== 'admin' && usuarioAtual.omr !== 'BNVC') {
             mostrarToast('Apenas a comissão da BNVC avalia Blocos na Vila Albatroz.', 'erro');
             document.getElementById('cad-categoria').value = 'PNR_PADRAO';
@@ -257,7 +567,7 @@ function ajustarFormularioCategoria() {
         lblId.textContent = 'Identificação do Bloco (Ex: Bloco Alfa, Bloco Bravo...)';
     } else {
         grupoPerm.classList.remove('hidden');
-        lblId.textContent = 'Identificação do PNR (Ex: Casa 12 - Rua A)';
+        lblId.textContent = 'Identificação do PNR (Ex: Casa 14 - Rua B)';
 
         const vilasBNVC = [
             ['ESPADARTE', 'Vila Naval Espadarte'],
@@ -275,74 +585,42 @@ function ajustarFormularioCategoria() {
     }
 }
 
-document.getElementById('form-cadastro-imovel').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-salvar-imovel');
-    btn.disabled = true;
-    btn.textContent = 'Salvando...';
-
-    try {
-        const categoria = document.getElementById('cad-categoria').value;
-        const vila = document.getElementById('cad-vila').value;
-        const omr = vila === 'CIABA' ? 'CIABA' : 'BNVC';
-        const identificacao = document.getElementById('cad-identificacao').value.trim();
-        const permPosto = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-posto').value.trim() : null;
-        const permNome = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-nome').value.trim() : null;
-
-        // 1. Insere ou recupera imóvel base
-        const { data: imovelData, error: imovelErr } = await supabaseClient
-            .from('imoveis')
-            .upsert({
-                categoria,
-                vila,
-                omr,
-                identificacao,
-                permissionario_posto: permPosto,
-                permissionario_nome: permNome
-            }, { onConflict: 'vila,identificacao' })
-            .select()
-            .single();
-
-        if (imovelErr) throw imovelErr;
-
-        // 2. Insere participação no ciclo atual (Trigger verifica bloqueio de vencedor anterior e CIABA anual)
-        const { data: partData, error: partErr } = await supabaseClient
-            .from('participacoes')
-            .insert({
-                ciclo_id: cicloAtivo.id,
-                imovel_id: imovelData.id,
-                cadastrado_por: usuarioAtual.id
-            })
-            .select()
-            .single();
-
-        if (partErr) throw partErr;
-
-        // 3. Upload de fotos, se houver
-        const arquivos = document.getElementById('cad-fotos').files;
-        if (arquivos.length > 0) {
-            await uploadArquivosStorage(partData.id, arquivos);
-        }
-
-        mostrarToast('Imóvel/Bloco cadastrado no ciclo com sucesso!');
-        fecharModal('modal-imovel');
-        await carregarDadosDoCiclo();
-    } catch (err) {
-        mostrarToast(err.message || 'Erro ao cadastrar imóvel.', 'erro');
-    } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar Cadastro';
-    }
-});
+// Comprime imagens no navegador antes do upload (máx 1280px, JPEG 80%)
+function comprimirImagemClientSide(file, maxLargura = 1280, qualidade = 0.8) {
+    return new Promise((resolve) => {
+        if (!file.type.startsWith('image/')) return resolve(file);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxLargura) {
+                    height = Math.round((height * maxLargura) / width);
+                    width = maxLargura;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                canvas.toBlob((blob) => {
+                    resolve(blob || file);
+                }, 'image/jpeg', qualidade);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
 
 async function uploadArquivosStorage(participacaoId, fileList) {
     for (const file of fileList) {
-        const ext = file.name.split('.').pop();
-        const fileName = `${cicloAtivo.id}/${participacaoId}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        const blobOtimizado = await comprimirImagemClientSide(file);
+        const fileName = `${cicloAtivo.id}/${participacaoId}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
 
         const { error: upErr } = await supabaseClient.storage
             .from('imoveis-fotos')
-            .upload(fileName, file);
+            .upload(fileName, blobOtimizado, { contentType: 'image/jpeg' });
 
         if (upErr) {
             console.error('Erro upload:', upErr);
@@ -362,20 +640,87 @@ async function uploadArquivosStorage(participacaoId, fileList) {
     }
 }
 
+document.getElementById('form-cadastro-imovel').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-salvar-imovel');
+    btn.disabled = true;
+    btn.textContent = 'Otimizando e salvando...';
+
+    try {
+        const categoria = document.getElementById('cad-categoria').value;
+        const vila = document.getElementById('cad-vila').value;
+        const omr = vila === 'CIABA' ? 'CIABA' : 'BNVC';
+        const identificacao = document.getElementById('cad-identificacao').value.trim();
+        const permPosto = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-posto').value.trim() : null;
+        const permNome = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-nome').value.trim() : null;
+
+        const { data: imovelData, error: imovelErr } = await supabaseClient
+            .from('imoveis')
+            .upsert({
+                categoria,
+                vila,
+                omr,
+                identificacao,
+                permissionario_posto: permPosto,
+                permissionario_nome: permNome
+            }, { onConflict: 'vila,identificacao' })
+            .select()
+            .single();
+
+        if (imovelErr) throw imovelErr;
+
+        const { data: partData, error: partErr } = await supabaseClient
+            .from('participacoes')
+            .insert({
+                ciclo_id: cicloAtivo.id,
+                imovel_id: imovelData.id,
+                cadastrado_por: usuarioAtual.id
+            })
+            .select()
+            .single();
+
+        if (partErr) throw partErr;
+
+        const arquivos = document.getElementById('cad-fotos').files;
+        if (arquivos.length > 0) {
+            await uploadArquivosStorage(partData.id, arquivos);
+        }
+
+        mostrarToast('Imóvel/Bloco cadastrado com sucesso!');
+        fecharModal('modal-imovel');
+        await carregarDadosDoCiclo();
+    } catch (err) {
+        mostrarToast(err.message || 'Erro ao cadastrar imóvel.', 'erro');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Cadastro';
+    }
+});
+
 function renderizarListaSelecao() {
     const grid = document.getElementById('grid-selecao');
     const catFiltro = document.getElementById('filtro-selecao-categoria').value;
-    const vilaFiltro = document.getElementById('filtro-selecao-vila').value;
+    const vilaFiltro = document.getElementById('filtro-selecao-vila').value || 'TODAS';
+    const statusFiltro = document.getElementById('filtro-selecao-status').value;
+
+    // Atualiza barra de progresso do avaliador
+    const elegiveisMinhaOMR = participacoesCache.filter(p => p.elegivel && (usuarioAtual.perfil === 'admin' || p.omr === usuarioAtual.omr));
+    const avaliadosPorMim = elegiveisMinhaOMR.filter(p => minhasAvaliacoesSelecao[p.participacao_id]).length;
+    const pct = elegiveisMinhaOMR.length > 0 ? Math.round((avaliadosPorMim / elegiveisMinhaOMR.length) * 100) : 0;
+    document.getElementById('texto-progresso-selecao').textContent = `${avaliadosPorMim} / ${elegiveisMinhaOMR.length} avaliados (${pct}%)`;
+    document.getElementById('barra-progresso-selecao').style.width = `${pct}%`;
 
     let lista = participacoesCache.filter(p => {
         if (usuarioAtual.perfil === 'comissao_selecao' && p.omr !== usuarioAtual.omr) return false;
         if (catFiltro !== 'TODOS' && p.categoria !== catFiltro) return false;
         if (vilaFiltro !== 'TODAS' && p.vila !== vilaFiltro) return false;
+        if (statusFiltro === 'PENDENTES' && (minhasAvaliacoesSelecao[p.participacao_id] || !p.elegivel)) return false;
+        if (statusFiltro === 'AVALIADOS' && !minhasAvaliacoesSelecao[p.participacao_id]) return false;
         return true;
     });
 
     if (lista.length === 0) {
-        grid.innerHTML = '<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-500 text-sm border">Nenhum imóvel/bloco cadastrado para este filtro.</div>';
+        grid.innerHTML = '<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-500 text-sm border">Nenhum imóvel/bloco encontrado para este filtro.</div>';
         return;
     }
 
@@ -387,11 +732,11 @@ function renderizarListaSelecao() {
 
         let statusHtml = '';
         if (!p.elegivel) {
-            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800"><i class="fa-solid fa-ban mr-1"></i>Impedido (${p.notificado_ultimos_6m ? 'Notificado' : 'Vencedor Ant.'})</span>`;
+            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800"><i class="fa-solid fa-ban mr-1"></i>Impedido</span>`;
         } else if (minhaAval) {
-            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check mr-1"></i>Minha Nota: ${Number(minhaAval.media_ficha).toFixed(2)}</span>`;
+            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check mr-1"></i>Nota: ${Number(minhaAval.media_ficha).toFixed(2)}</span>`;
         } else {
-            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">Pendente sua avaliação</span>`;
+            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">Pendente</span>`;
         }
 
         return `
@@ -399,10 +744,10 @@ function renderizarListaSelecao() {
             <div class="h-44 bg-slate-200 relative cursor-pointer group" onclick="abrirGaleriaFotos('${p.participacao_id}', true)">
                 ${capa
                     ? `<img src="${capa}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">`
-                    : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-400"><i class="fa-solid fa-camera text-3xl mb-1"></i><span class="text-xs">Sem fotos (Clique para enviar)</span></div>`
+                    : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-400"><i class="fa-solid fa-camera text-3xl mb-1"></i><span class="text-xs">Toque para enviar fotos</span></div>`
                 }
                 <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-950/90 text-white">
-                    ${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO PADRÃO' : 'PNR PADRÃO'} • ${p.vila}
+                    ${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO' : 'PNR'} • ${p.vila}
                 </span>
                 <span class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded bg-black/70 text-white text-xs">
                     <i class="fa-solid fa-images mr-1"></i> ${fotos.length}
@@ -416,7 +761,7 @@ function renderizarListaSelecao() {
                         ${statusHtml}
                     </div>
                     ${p.permissionario_nome ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${p.permissionario_posto || ''} ${p.permissionario_nome}</p>` : ''}
-                    <p class="text-xs text-slate-500 mt-1">Média Geral Comissão (${p.qtd_avaliadores_selecao} aval.): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
+                    <p class="text-xs text-slate-500 mt-1">Média Comissão (${p.qtd_avaliadores_selecao} aval.): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
                 </div>
 
                 <div class="pt-2 border-t flex gap-2">
@@ -427,7 +772,7 @@ function renderizarListaSelecao() {
                     ${podeAvaliar ? `
                         <button onclick="abrirFichaSelecao('${p.participacao_id}')"
                             class="flex-1 bg-blue-950 hover:bg-blue-900 text-white py-2 px-3 rounded-lg text-xs font-semibold">
-                            <i class="fa-solid fa-clipboard-list mr-1"></i> ${minhaAval ? 'Editar Avaliação' : 'Preencher Ficha'}
+                            <i class="fa-solid fa-clipboard-list mr-1"></i> ${minhaAval ? 'Editar Ficha' : 'Avaliar Imóvel'}
                         </button>
                     ` : ''}
                 </div>
@@ -506,8 +851,7 @@ function recalcularPreviewSelecao() {
             }
         }
     }
-    const media = qtd > 0 ? (soma / qtd).toFixed(2) : '0.00';
-    document.getElementById('ficha-sel-media-preview').textContent = media;
+    document.getElementById('ficha-sel-media-preview').textContent = qtd > 0 ? (soma / qtd).toFixed(2) : '0.00';
 }
 
 document.getElementById('form-ficha-selecao').addEventListener('submit', async (e) => {
@@ -537,7 +881,7 @@ document.getElementById('form-ficha-selecao').addEventListener('submit', async (
 
         if (error) throw error;
 
-        mostrarToast('Ficha de avaliação registrada com sucesso!');
+        mostrarToast('Ficha de avaliação registrada!');
         fecharModal('modal-ficha-selecao');
         await carregarDadosDoCiclo();
     } catch (err) {
@@ -549,22 +893,31 @@ document.getElementById('form-ficha-selecao').addEventListener('submit', async (
 });
 
 // ==============================================================================
-// 4. FASE 2: COMISSÃO JULGADORA (ANEXO AD)
+// 6. FASE 2: COMISSÃO JULGADORA (ANEXO AD)
 // ==============================================================================
 function renderizarListaJulgadora() {
     const grid = document.getElementById('grid-julgadora');
-    const filtro = document.getElementById('filtro-julgadora-grupo').value;
+    const filtroGrupo = document.getElementById('filtro-julgadora-grupo').value;
+    const filtroStatus = document.getElementById('filtro-julgadora-status').value;
 
-    let finalistas = participacoesCache.filter(p => p.classificado_fase_2 && p.elegivel);
+    const todosFinalistas = participacoesCache.filter(p => p.classificado_fase_2 && p.elegivel);
+    const votadosPorMim = todosFinalistas.filter(p => minhasAvaliacoesJulgadora[p.participacao_id]).length;
+    const pct = todosFinalistas.length > 0 ? Math.round((votadosPorMim / todosFinalistas.length) * 100) : 0;
 
-    if (filtro !== 'TODOS') {
-        finalistas = finalistas.filter(p => {
+    document.getElementById('texto-progresso-julgadora').textContent = `${votadosPorMim} / ${todosFinalistas.length} votados (${pct}%)`;
+    document.getElementById('barra-progresso-julgadora').style.width = `${pct}%`;
+
+    let lista = todosFinalistas.filter(p => {
+        if (filtroGrupo !== 'TODOS') {
             const chave = `${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO' : 'PNR'}_${p.grupo_concorrencia}`;
-            return chave === filtro;
-        });
-    }
+            if (chave !== filtroGrupo) return false;
+        }
+        if (filtroStatus === 'PENDENTES' && minhasAvaliacoesJulgadora[p.participacao_id]) return false;
+        if (filtroStatus === 'VOTADOS' && !minhasAvaliacoesJulgadora[p.participacao_id]) return false;
+        return true;
+    });
 
-    if (finalistas.length === 0) {
+    if (lista.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-500 text-sm border">
             ${cicloAtivo?.fase_atual === 'CADASTRO_E_SELECAO'
                 ? 'A Fase 2 (Comissão Julgadora) ainda não foi aberta pelo Administrador.'
@@ -573,7 +926,7 @@ function renderizarListaJulgadora() {
         return;
     }
 
-    grid.innerHTML = finalistas.map(p => {
+    grid.innerHTML = lista.map(p => {
         const fotos = fotosPorParticipacao[p.participacao_id] || [];
         const capa = fotos.length > 0 ? fotos[0].public_url : null;
         const meuVoto = minhasAvaliacoesJulgadora[p.participacao_id];
@@ -642,8 +995,7 @@ function abrirFichaJulgadora(participacaoId) {
 function atualizarPreviewJulgadora() {
     const a = parseFloat(document.getElementById('julg-area-externa').value);
     const e = parseFloat(document.getElementById('julg-estrutura').value);
-    const media = (!isNaN(a) && !isNaN(e)) ? ((a + e) / 2).toFixed(2) : '0.00';
-    document.getElementById('ficha-julg-media-preview').textContent = media;
+    document.getElementById('ficha-julg-media-preview').textContent = (!isNaN(a) && !isNaN(e)) ? ((a + e) / 2).toFixed(2) : '0.00';
 }
 
 document.getElementById('form-ficha-julgadora').addEventListener('submit', async (e) => {
@@ -678,25 +1030,23 @@ document.getElementById('form-ficha-julgadora').addEventListener('submit', async
 });
 
 // ==============================================================================
-// 5. GALERIA DE FOTOS
+// 7. GALERIA DE FOTOS (COM EXCLUSÃO PELO ADMIN / SELEÇÃO)
 // ==============================================================================
 function abrirGaleriaFotos(participacaoId, permitirUpload) {
     participacaoFotosAtualId = participacaoId;
     const p = participacoesCache.find(item => item.participacao_id === participacaoId);
     document.getElementById('modal-fotos-titulo').textContent = `Fotos: ${p.identificacao} (${p.vila})`;
 
+    const podeGerenciar = permitirUpload && (usuarioAtual.perfil === 'admin' || usuarioAtual.perfil === 'comissao_selecao');
     const boxUpload = document.getElementById('box-upload-extra');
-    if (permitirUpload && (usuarioAtual.perfil === 'admin' || usuarioAtual.perfil === 'comissao_selecao')) {
-        boxUpload.classList.remove('hidden');
-    } else {
-        boxUpload.classList.add('hidden');
-    }
+    if (podeGerenciar) boxUpload.classList.remove('hidden');
+    else boxUpload.classList.add('hidden');
 
-    renderizarGridFotosModal(participacaoId);
+    renderizarGridFotosModal(participacaoId, podeGerenciar);
     document.getElementById('modal-fotos').classList.remove('hidden');
 }
 
-function renderizarGridFotosModal(participacaoId) {
+function renderizarGridFotosModal(participacaoId, podeExcluir) {
     const fotos = fotosPorParticipacao[participacaoId] || [];
     const grid = document.getElementById('galeria-fotos-grid');
 
@@ -706,10 +1056,16 @@ function renderizarGridFotosModal(participacaoId) {
     }
 
     grid.innerHTML = fotos.map(f => `
-        <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+        <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 relative group">
             <a href="${f.public_url}" target="_blank" title="Abrir em tela cheia">
                 <img src="${f.public_url}" class="w-full h-48 object-cover hover:opacity-95">
             </a>
+            ${podeExcluir ? `
+                <button onclick="excluirFoto('${f.id}', '${f.storage_path}')" title="Excluir foto"
+                    class="absolute top-2 right-2 bg-red-600 hover:bg-red-700 text-white w-7 h-7 rounded-full text-xs shadow flex items-center justify-center">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            ` : ''}
         </div>
     `).join('');
 }
@@ -720,14 +1076,14 @@ async function enviarFotosExtras() {
 
     const btn = document.getElementById('btn-enviar-fotos-extras');
     btn.disabled = true;
-    btn.textContent = 'Enviando...';
+    btn.textContent = 'Otimizando...';
 
     try {
         await uploadArquivosStorage(participacaoFotosAtualId, input.files);
         input.value = '';
-        mostrarToast('Fotos adicionadas com sucesso!');
+        mostrarToast('Fotos adicionadas!');
         await carregarDadosDoCiclo();
-        renderizarGridFotosModal(participacaoFotosAtualId);
+        renderizarGridFotosModal(participacaoFotosAtualId, true);
     } catch (err) {
         mostrarToast('Erro ao enviar fotos.', 'erro');
     } finally {
@@ -736,15 +1092,23 @@ async function enviarFotosExtras() {
     }
 }
 
+async function excluirFoto(fotoId, storagePath) {
+    if (!confirm('Deseja excluir esta foto?')) return;
+    await supabaseClient.storage.from('imoveis-fotos').remove([storagePath]);
+    await supabaseClient.from('fotos_participacao').delete().eq('id', fotoId);
+    mostrarToast('Foto removida.');
+    await carregarDadosDoCiclo();
+    renderizarGridFotosModal(participacaoFotosAtualId, true);
+}
+
 // ==============================================================================
-// 6. APURAÇÃO, RANKING E DESEMPATE DO PRESIDENTE
+// 8. APURAÇÃO, RANKING E DESEMPATE DO PRESIDENTE
 // ==============================================================================
 function renderizarRankings() {
     const container = document.getElementById('container-rankings');
     const acoesBox = document.getElementById('acoes-presidente-admin');
     acoesBox.innerHTML = '';
 
-    // Botão de homologação final exclusivo para Presidente da Julgadora ou Admin durante JULGAMENTO
     if ((usuarioAtual.perfil === 'presidente_julgadora' || usuarioAtual.perfil === 'admin') && cicloAtivo?.fase_atual === 'JULGAMENTO') {
         acoesBox.innerHTML = `
             <button onclick="homologarResultadoFinal()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow flex items-center gap-2">
@@ -764,19 +1128,13 @@ function renderizarRankings() {
         const itens = participacoesCache
             .filter(p => p.categoria === g.cat && p.grupo_concorrencia === g.grupo && p.elegivel)
             .sort((a, b) => {
-                // Ordena por Fase 2 (se houver), voto de desempate do Presidente e depois Fase 1
-                if (Number(b.media_julgadora) !== Number(a.media_julgadora)) {
-                    return Number(b.media_julgadora) - Number(a.media_julgadora);
-                }
-                if (b.voto_desempate_presidente !== a.voto_desempate_presidente) {
-                    return b.voto_desempate_presidente ? 1 : -1;
-                }
+                if (Number(b.media_julgadora) !== Number(a.media_julgadora)) return Number(b.media_julgadora) - Number(a.media_julgadora);
+                if (b.voto_desempate_presidente !== a.voto_desempate_presidente) return b.voto_desempate_presidente ? 1 : -1;
                 return Number(b.media_selecao) - Number(a.media_selecao);
             });
 
         if (itens.length === 0) return '';
 
-        // Detecta empate na nota da Comissão Julgadora
         const contagemNotas = {};
         itens.forEach(i => {
             const nota = Number(i.media_julgadora).toFixed(2);
@@ -847,16 +1205,8 @@ function renderizarRankings() {
 
 async function aplicarDesempatePresidente(participacaoId) {
     if (!confirm('Confirma o voto de desempate do Presidente da Comissão Julgadora para este candidato?')) return;
-
-    const { error } = await supabaseClient
-        .from('participacoes')
-        .update({ voto_desempate_presidente: true })
-        .eq('id', participacaoId);
-
-    if (error) {
-        mostrarToast('Erro ao registrar voto de desempate.', 'erro');
-        return;
-    }
+    const { error } = await supabaseClient.from('participacoes').update({ voto_desempate_presidente: true }).eq('id', participacaoId);
+    if (error) return mostrarToast('Erro ao registrar voto de desempate.', 'erro');
     mostrarToast('Voto de desempate aplicado!');
     await carregarDadosDoCiclo();
 }
@@ -884,18 +1234,11 @@ async function homologarResultadoFinal() {
                 .slice(0, g.vagas);
 
             for (let i = 0; i < vencedores.length; i++) {
-                await supabaseClient
-                    .from('participacoes')
-                    .update({ colocacao_final: i + 1 })
-                    .eq('id', vencedores[i].participacao_id);
+                await supabaseClient.from('participacoes').update({ colocacao_final: i + 1 }).eq('id', vencedores[i].participacao_id);
             }
         }
 
-        await supabaseClient
-            .from('ciclos')
-            .update({ fase_atual: 'ENCERRADO' })
-            .eq('id', cicloAtivo.id);
-
+        await supabaseClient.from('ciclos').update({ fase_atual: 'ENCERRADO' }).eq('id', cicloAtivo.id);
         mostrarToast('Resultados homologados e ciclo encerrado com sucesso!');
         await carregarCiclos();
     } catch (err) {
@@ -904,7 +1247,86 @@ async function homologarResultadoFinal() {
 }
 
 // ==============================================================================
-// 7. PAINEL DO ADMINISTRADOR
+// 9. RELATÓRIOS HISTÓRICOS (CANDIDATOS E VENCEDORES)
+// ==============================================================================
+function gerarRelatorioHistorico() {
+    const cicloFiltro = document.getElementById('rel-ciclo').value;
+    const catFiltro = document.getElementById('rel-categoria').value;
+    const vilaFiltro = document.getElementById('rel-vila').value;
+    const statusFiltro = document.getElementById('rel-filtro-status').value;
+
+    const subMap = {
+        VENCEDORES: 'Relação Oficial de Unidades Vencedoras Premiado(a)s',
+        CANDIDATOS: 'Relação de Unidades Selecionadas como Candidatas (Fase 2)',
+        TODOS: 'Relação Geral de Unidades Inspecionadas (Fase 1 e Fase 2)'
+    };
+    document.getElementById('rel-subtitulo-documento').textContent = `${subMap[statusFiltro]} • Referência: NORDINAVNORTE 02.4-01D`;
+
+    let dados = todosResultadosHistoricos.filter(r => {
+        if (cicloFiltro !== 'TODOS' && r.ciclo_id !== cicloFiltro) return false;
+        if (catFiltro !== 'TODOS' && r.categoria !== catFiltro) return false;
+        if (vilaFiltro !== 'TODAS' && r.vila !== vilaFiltro) return false;
+        if (statusFiltro === 'VENCEDORES' && !r.colocacao_final) return false;
+        if (statusFiltro === 'CANDIDATOS' && !r.classificado_fase_2) return false;
+        return true;
+    });
+
+    dados.sort((a, b) => {
+        if (a.ciclo_descricao !== b.ciclo_descricao) return b.ciclo_descricao.localeCompare(a.ciclo_descricao);
+        if ((a.colocacao_final || 99) !== (b.colocacao_final || 99)) return (a.colocacao_final || 99) - (b.colocacao_final || 99);
+        return Number(b.media_julgadora || b.media_selecao) - Number(a.media_julgadora || a.media_selecao);
+    });
+
+    const container = document.getElementById('rel-conteudo-tabelas');
+    if (dados.length === 0) {
+        container.innerHTML = '<p class="text-center text-sm text-slate-500 py-8">Nenhum registro encontrado para os filtros selecionados.</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="w-full text-left border-collapse text-xs border border-slate-300">
+            <thead>
+                <tr class="bg-slate-200 text-slate-900 uppercase border-b border-slate-400">
+                    <th class="p-2.5 border border-slate-300">Ciclo</th>
+                    <th class="p-2.5 border border-slate-300">Categoria / Vila</th>
+                    <th class="p-2.5 border border-slate-300">Imóvel / Bloco</th>
+                    <th class="p-2.5 border border-slate-300">Permissionário</th>
+                    <th class="p-2.5 border border-slate-300 text-center">Média Seleção</th>
+                    <th class="p-2.5 border border-slate-300 text-center">Média Julgadora</th>
+                    <th class="p-2.5 border border-slate-300 text-center">Resultado / Benefício</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${dados.map(d => {
+                    let resultadoTxt = 'Inspecionado';
+                    if (d.colocacao_final) {
+                        resultadoTxt = d.categoria === 'BLOCO_PADRAO'
+                            ? '1º LUGAR (BLOCO PADRÃO)'
+                            : `${d.colocacao_final}º LUGAR (+${d.colocacao_final === 1 ? 6 : d.colocacao_final === 2 ? 4 : 2} meses)`;
+                    } else if (d.classificado_fase_2) {
+                        resultadoTxt = 'Candidato (Finalista)';
+                    } else if (!d.elegivel) {
+                        resultadoTxt = 'Impedido';
+                    }
+
+                    return `
+                    <tr class="${d.colocacao_final ? 'bg-amber-50/60 font-semibold' : ''}">
+                        <td class="p-2 border border-slate-300">${d.ciclo_descricao}</td>
+                        <td class="p-2 border border-slate-300">${d.categoria === 'BLOCO_PADRAO' ? 'Bloco Padrão' : 'PNR Padrão'} • ${d.vila}</td>
+                        <td class="p-2 border border-slate-300 font-bold">${d.identificacao}</td>
+                        <td class="p-2 border border-slate-300">${d.permissionario_nome ? `${d.permissionario_posto || ''} ${d.permissionario_nome}` : 'Área Comum / Bloco'}</td>
+                        <td class="p-2 border border-slate-300 text-center">${Number(d.media_selecao).toFixed(2)}</td>
+                        <td class="p-2 border border-slate-300 text-center">${d.classificado_fase_2 ? Number(d.media_julgadora).toFixed(2) : '—'}</td>
+                        <td class="p-2 border border-slate-300 text-center font-bold">${resultadoTxt}</td>
+                    </tr>`;
+                }).join('')}
+            </tbody>
+        </table>
+    `;
+}
+
+// ==============================================================================
+// 10. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
 // ==============================================================================
 document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -920,21 +1342,18 @@ document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) 
         ciclo_anterior_id: cicloAnterior
     });
 
-    if (error) {
-        mostrarToast(error.message || 'Erro ao criar ciclo.', 'erro');
-        return;
-    }
-
+    if (error) return mostrarToast(error.message || 'Erro ao criar ciclo.', 'erro');
     mostrarToast(`Ciclo "${descricao}" criado!`);
     await carregarCiclos();
 });
 
 function renderizarPainelAdmin() {
+    if (!cicloAtivo) return;
     const txtFase = document.getElementById('texto-fase-admin');
     const btnsFase = document.getElementById('botoes-fase-admin');
 
     if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO') {
-        txtFase.textContent = 'Fase 1 em andamento: Comissão de Seleção cadastrando e avaliando.';
+        txtFase.textContent = 'Fase 1 em andamento: Comissão de Avaliação cadastrando e inspecionando.';
         btnsFase.innerHTML = `
             <button onclick="encerrarFase1EClassificarTop5()" class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-4 py-2 rounded-lg text-xs shadow">
                 <i class="fa-solid fa-forward-step mr-1"></i> Encerrar Fase 1 e Classificar Finalistas para Julgadora
@@ -950,7 +1369,6 @@ function renderizarPainelAdmin() {
         btnsFase.innerHTML = '';
     }
 
-    // Tabela de Impedimentos (Notificados nos últimos 6 meses)
     const tbodyImp = document.getElementById('tbody-impedimentos');
     tbodyImp.innerHTML = participacoesCache.map(p => `
         <tr>
@@ -976,10 +1394,7 @@ async function alternarNotificacao6m(participacaoId, marcado) {
         })
         .eq('id', participacaoId);
 
-    if (error) {
-        mostrarToast('Erro ao atualizar status de notificação.', 'erro');
-        return;
-    }
+    if (error) return mostrarToast('Erro ao atualizar status de notificação.', 'erro');
     mostrarToast(marcado ? 'Unidade impedida por notificação.' : 'Impedimento removido.');
     await carregarDadosDoCiclo();
 }
@@ -988,16 +1403,11 @@ async function encerrarFase1EClassificarTop5() {
     if (!confirm('Deseja encerrar a Fase 1? O sistema selecionará automaticamente os 5 melhores PNR elegíveis de cada grupo de vila e todos os Blocos elegíveis da Albatroz para a Comissão Julgadora.')) return;
 
     try {
-        // Reseta classificações anteriores
-        await supabaseClient
-            .from('participacoes')
-            .update({ classificado_fase_2: false })
-            .eq('ciclo_id', cicloAtivo.id);
+        await supabaseClient.from('participacoes').update({ classificado_fase_2: false }).eq('ciclo_id', cicloAtivo.id);
 
         const gruposPNR = ['ESPADARTE', 'ALBATROZ', 'VELEIRO / UMI', 'CIABA'];
         let idsClassificados = [];
 
-        // Top 5 PNR por grupo (Norma 19.1 b)
         for (const g of gruposPNR) {
             const top5 = participacoesCache
                 .filter(p => p.categoria === 'PNR_PADRAO' && p.grupo_concorrencia === g && p.elegivel)
@@ -1006,16 +1416,11 @@ async function encerrarFase1EClassificarTop5() {
             idsClassificados.push(...top5.map(i => i.participacao_id));
         }
 
-        // Todos os Blocos elegíveis da Albatroz (Regra definida na entrevista)
-        const blocosElegiveis = participacoesCache
-            .filter(p => p.categoria === 'BLOCO_PADRAO' && p.elegivel);
+        const blocosElegiveis = participacoesCache.filter(p => p.categoria === 'BLOCO_PADRAO' && p.elegivel);
         idsClassificados.push(...blocosElegiveis.map(i => i.participacao_id));
 
         if (idsClassificados.length > 0) {
-            await supabaseClient
-                .from('participacoes')
-                .update({ classificado_fase_2: true })
-                .in('id', idsClassificados);
+            await supabaseClient.from('participacoes').update({ classificado_fase_2: true }).in('id', idsClassificados);
         }
 
         await alterarFaseCiclo('JULGAMENTO');
@@ -1026,54 +1431,6 @@ async function encerrarFase1EClassificarTop5() {
 }
 
 async function alterarFaseCiclo(novaFase) {
-    await supabaseClient
-        .from('ciclos')
-        .update({ fase_atual: novaFase })
-        .eq('id', cicloAtivo.id);
-
+    await supabaseClient.from('ciclos').update({ fase_atual: novaFase }).eq('id', cicloAtivo.id);
     await carregarCiclos();
-}
-
-// Gestão de Usuários
-document.getElementById('form-novo-perfil').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const payload = {
-        id: document.getElementById('perf-uuid').value.trim(),
-        nip: document.getElementById('perf-nip').value.trim(),
-        email: document.getElementById('perf-email').value.trim(),
-        posto_graduacao: document.getElementById('perf-posto').value.trim(),
-        nome_guerra: document.getElementById('perf-guerra').value.trim().toUpperCase(),
-        nome_completo: document.getElementById('perf-completo').value.trim(),
-        perfil: document.getElementById('perf-papel').value,
-        omr: document.getElementById('perf-omr').value,
-        ativo: true
-    };
-
-    const { error } = await supabaseClient.from('perfis').upsert(payload);
-    if (error) {
-        mostrarToast(error.message || 'Erro ao salvar perfil.', 'erro');
-        return;
-    }
-
-    mostrarToast('Membro da comissão salvo com sucesso!');
-    document.getElementById('form-novo-perfil').reset();
-    await carregarUsuariosAdmin();
-});
-
-async function carregarUsuariosAdmin() {
-    const { data } = await supabaseClient.from('perfis').select('*').order('nome_guerra');
-    const tbody = document.getElementById('tbody-usuarios');
-    tbody.innerHTML = (data || []).map(u => `
-        <tr>
-            <td class="p-2.5 font-mono text-xs">${u.nip}</td>
-            <td class="p-2.5 font-semibold">${u.posto_graduacao} ${u.nome_guerra}</td>
-            <td class="p-2.5 text-xs">${u.perfil}</td>
-            <td class="p-2.5 text-xs font-bold">${u.omr}</td>
-            <td class="p-2.5 text-center">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.ativo ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
-                    ${u.ativo ? 'Ativo' : 'Inativo'}
-                </span>
-            </td>
-        </tr>
-    `).join('');
 }
