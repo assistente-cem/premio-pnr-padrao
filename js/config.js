@@ -2,7 +2,7 @@
 // CONFIGURAÇÃO DE CONEXÃO COM O SUPABASE
 // ==============================================================================
 
-const SUPABASE_URL = 'https://nccouvrxzwxdmrwqovbc.supabase.co/rest/v1/';
+const SUPABASE_URL = 'https://nccouvrxzwxdmrwqovbc.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_bWZglzSYDUy3ZLPqpc1QFg_m3PM4dOK';
 
 // Inicializa o cliente global do Supabase (carregado via CDN no HTML)
