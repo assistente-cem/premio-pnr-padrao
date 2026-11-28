@@ -1,93 +1,59 @@
 // ==============================================================================
-// MÓDULO DE AUTENTICAÇÃO E GESTÃO DE SESSÃO (NIP + SUPABASE AUTH)
+// SERVIÇO DE AUTENTICAÇÃO E CONTROLE DE ACESSO (NIP -> SUPABASE AUTH)
 // ==============================================================================
 
+function aplicarMascaraNIP(input) {
+    let v = input.value.replace(/\D/g, '').slice(0, 8);
+    if (v.length > 6) {
+        v = `${v.slice(0, 2)}.${v.slice(2, 6)}.${v.slice(6)}`;
+    } else if (v.length > 2) {
+        v = `${v.slice(0, 2)}.${v.slice(2)}`;
+    }
+    input.value = v;
+}
+
+function validarFormatoNIP(nip) {
+    return /^\d{2}\.\d{4}\.\d{2}$/.test(nip);
+}
+
 const AuthService = {
-    // 1. Login utilizando NIP + Senha
-    async loginComNIP(nip, senha) {
+    async loginPorNIP(nip, senha) {
         if (!validarFormatoNIP(nip)) {
-            throw new Error('Informe um NIP válido no formato 99.9999.99.');
+            throw new Error('Formato de NIP inválido. Utilize 99.9999.99.');
         }
 
-        // Busca o e-mail correspondente ao NIP via RPC seguro no Supabase
-        const { data: email, error: rpcError } = await supabaseClient
-            .rpc('get_email_by_nip', { p_nip: nip });
+        // Busca o e-mail vinculado ao NIP na tabela perfis
+        const { data: perfilData, error: perfilErr } = await supabaseClient
+            .from('perfis')
+            .select('email, ativo')
+            .eq('nip', nip)
+            .maybeSingle();
 
-        if (rpcError) {
-            console.error('Erro RPC:', rpcError);
-            throw new Error('Erro ao consultar NIP no servidor.');
+        if (perfilErr || !perfilData) {
+            throw new Error('NIP não encontrado no cadastro do sistema.');
         }
 
-        if (!email) {
-            throw new Error('NIP não encontrado ou usuário inativo no sistema.');
+        if (!perfilData.ativo) {
+            throw new Error('Seu acesso está desativado. Contate o Administrador.');
         }
 
-        // Autentica no Supabase Auth usando o e-mail recuperado
-        const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({
-            email: email,
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: perfilData.email,
             password: senha
         });
 
-        if (authError) {
+        if (error) {
             throw new Error('NIP ou senha incorretos.');
         }
 
-        return authData;
+        return data.user;
     },
 
-    // 2. Envio de e-mail de recuperação de senha a partir do NIP
-    async recuperarSenhaPorNIP(nip) {
-        if (!validarFormatoNIP(nip)) {
-            throw new Error('Informe um NIP válido no formato 99.9999.99.');
-        }
-
-        const { data: email, error: rpcError } = await supabaseClient
-            .rpc('get_email_by_nip', { p_nip: nip });
-
-        if (rpcError || !email) {
-            throw new Error('NIP não encontrado ou usuário inativo.');
-        }
-
-        // Constrói a URL absoluta para reset-senha.html compatível com GitHub Pages
-        const redirectUrl = new URL('reset-senha.html', window.location.href).href;
-
-        const { error: resetError } = await supabaseClient.auth.resetPasswordForEmail(email, {
-            redirectTo: redirectUrl
-        });
-
-        if (resetError) {
-            throw new Error('Não foi possível enviar o e-mail de recuperação. Tente novamente.');
-        }
-
-        // Mascara o e-mail para exibição segura ao usuário (ex: jo***@marinha.mil.br)
-        const [usuario, dominio] = email.split('@');
-        const emailMascarado = `${usuario.slice(0, 2)}***@${dominio}`;
-        return emailMascarado;
-    },
-
-    // 3. Atualiza a senha após clicar no link recebido por e-mail
-    async atualizarNovaSenha(novaSenha) {
-        if (!novaSenha || novaSenha.length < 6) {
-            throw new Error('A nova senha deve ter no mínimo 6 caracteres.');
-        }
-
-        const { error } = await supabaseClient.auth.updateUser({
-            password: novaSenha
-        });
-
-        if (error) {
-            throw new Error('Link expirado ou inválido. Solicite uma nova recuperação de senha.');
-        }
-    },
-
-    // 4. Verifica sessão ativa e carrega os dados da tabela 'perfis'
     async obterUsuarioLogado(redirecionarSeDeslogado = true) {
         const { data: { session } } = await supabaseClient.auth.getSession();
 
         if (!session) {
-            if (redirecionarSeDeslogado) {
-                window.location.href = 'index.html';
-            }
+            if (redirecionarSeDeslogado) window.location.href = 'index.html';
             return null;
         }
 
@@ -95,17 +61,51 @@ const AuthService = {
             .from('perfis')
             .select('*')
             .eq('id', session.user.id)
-            .single();
+            .maybeSingle();
 
         if (error || !perfil || !perfil.ativo) {
-            await this.logout();
+            await supabaseClient.auth.signOut();
+            if (redirecionarSeDeslogado) window.location.href = 'index.html';
             return null;
         }
 
         return perfil;
     },
 
-    // 5. Encerra sessão
+    async recuperarSenhaPorNIP(nip) {
+        if (!validarFormatoNIP(nip)) {
+            throw new Error('Informe um NIP válido no formato 99.9999.99.');
+        }
+
+        const { data: perfilData, error: perfilErr } = await supabaseClient
+            .from('perfis')
+            .select('email, ativo')
+            .eq('nip', nip)
+            .maybeSingle();
+
+        if (perfilErr || !perfilData) {
+            throw new Error('NIP não localizado no sistema.');
+        }
+
+        if (!perfilData.ativo) {
+            throw new Error('Usuário inativo. Contate o Administrador.');
+        }
+
+        const redirectUrl = window.location.href.replace(/\/[^/]*$/, '/index.html');
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(perfilData.email, {
+            redirectTo: redirectUrl
+        });
+
+        if (error) {
+            throw new Error('Erro ao disparar e-mail de recuperação: ' + error.message);
+        }
+
+        // Mascara o e-mail para exibição segura na tela
+        const [userPart, domain] = perfilData.email.split('@');
+        const masked = `${userPart.slice(0, 2)}***@${domain}`;
+        return masked;
+    },
+
     async logout() {
         await supabaseClient.auth.signOut();
         window.location.href = 'index.html';
