@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redefinir Senha | Prêmio PNR Padrão - Com4ºDN</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <div class="bg-blue-950 text-white p-6 text-center border-b-4 border-amber-500">
+            <h1 class="text-lg font-bold">Definir Nova Senha</h1>
+            <p class="text-xs text-slate-300 mt-1">Prêmio PNR Padrão e Bloco Padrão • Com4ºDN</p>
+        </div>
+
+        <div id="alerta-reset" class="hidden mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium"></div>
+
+        <form id="form-reset" class="p-6 space-y-4">
+            <div>
+                <label for="nova-senha" class="block text-sm font-semibold text-slate-700 mb-1">Nova Senha (mín. 6 caracteres)</label>
+                <input type="password" id="nova-senha" required minlength="6" placeholder="••••••••"
+                    class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-900 outline-none">
+            </div>
+
+            <div>
+                <label for="confirmar-senha" class="block text-sm font-semibold text-slate-700 mb-1">Confirmar Nova Senha</label>
+                <input type="password" id="confirmar-senha" required minlength="6" placeholder="••••••••"
+                    class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-900 outline-none">
+            </div>
+
+            <button type="submit" id="btn-salvar-senha"
+                class="w-full bg-blue-950 hover:bg-blue-900 text-white font-semibold py-3 rounded-lg shadow-md transition">
+                Salvar Nova Senha e Acessar
+            </button>
+
+            <div class="text-center pt-2">
+                <a href="index.html" class="text-xs text-blue-800 hover:underline">Voltar para a tela de login</a>
+            </div>
+        </form>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        const alerta = document.getElementById('alerta-reset');
+
+        document.getElementById('form-reset').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            alerta.classList.add('hidden');
+
+            const nova = document.getElementById('nova-senha').value;
+            const confirmar = document.getElementById('confirmar-senha').value;
+
+            if (nova !== confirmar) {
+                alerta.textContent = 'As senhas digitadas não coincidem.';
+                alerta.className = 'mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium bg-red-50 text-red-800 border border-red-200';
+                alerta.classList.remove('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('btn-salvar-senha');
+            btn.disabled = true;
+            btn.textContent = 'Salvando...';
+
+            try {
+                await AuthService.atualizarNovaSenha(nova);
+                alerta.textContent = 'Senha atualizada com sucesso! Redirecionando...';
+                alerta.className = 'mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+                alerta.classList.remove('hidden');
+                setTimeout(() => { window.location.href = 'app.html'; }, 1500);
+            } catch (err) {
+                alerta.textContent = err.message;
+                alerta.className = 'mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium bg-red-50 text-red-800 border border-red-200';
+                alerta.classList.remove('hidden');
+                btn.disabled = false;
+                btn.textContent = 'Salvar Nova Senha e Acessar';
+            }
+        });
+    </script>
+</body>
+</html>
