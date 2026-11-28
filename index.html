@@ -3,198 +3,163 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acesso | Prêmio PNR Padrão e Bloco Padrão - Com4ºDN</title>
+    <title>Acesso ao Sistema | Prêmio PNR Padrão e Bloco Padrão - Com4ºDN</title>
+    <link rel="icon" type="image/png" href="icone.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
-<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900">
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-950 via-slate-900 to-slate-950">
 
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-        <!-- Cabeçalho Institucional -->
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <!-- Cabeçalho Naval -->
         <div class="bg-blue-950 text-white p-6 text-center border-b-4 border-amber-500">
-            <div class="w-16 h-16 bg-blue-900/80 border border-amber-400/50 rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner">
-                <i class="fa-solid fa-anchor text-amber-400 text-2xl"></i>
-            </div>
+            <img src="icone.png" alt="Brasão Com4ºDN" class="w-20 h-20 mx-auto object-contain mb-3 drop-shadow-md">
             <p class="text-xs uppercase tracking-widest text-amber-400 font-semibold">Marinha do Brasil • Com4ºDN</p>
-            <h1 class="text-xl font-bold mt-1">Prêmio PNR Padrão e Bloco Padrão</h1>
-            <p class="text-xs text-slate-300 mt-1">Sistema de Inspeção e Julgamento (NORDINAVNORTE 02.4-01D)</p>
+            <h1 class="text-xl font-bold mt-1">Prêmio PNR Padrão & Bloco Padrão</h1>
+            <p class="text-xs text-blue-200 mt-1">NORDINAVNORTE 02.4-01D</p>
         </div>
 
-        <!-- Alertas -->
-        <div id="alerta-box" class="hidden mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium"></div>
+        <!-- Corpo do Formulário -->
+        <div class="p-6 sm:p-8">
+            <div id="alerta-login" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
 
-        <!-- Formulário de Login -->
-        <form id="form-login" class="p-6 space-y-5">
-            <div>
-                <label for="nip" class="block text-sm font-semibold text-slate-700 mb-1">NIP (Número de Identificação Pessoal)</label>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                        <i class="fa-solid fa-id-card"></i>
-                    </span>
-                    <input type="text" id="nip" name="nip" required maxlength="10" placeholder="99.9999.99"
-                        oninput="aplicarMascaraNIP(this)"
-                        class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-900 focus:border-blue-900 outline-none text-slate-800 font-mono tracking-wider">
-                </div>
-            </div>
-
-            <div>
-                <div class="flex items-center justify-between mb-1">
-                    <label for="senha" class="block text-sm font-semibold text-slate-700">Senha</label>
-                    <button type="button" id="btn-abrir-recuperacao" class="text-xs font-semibold text-blue-800 hover:text-blue-950 hover:underline">
-                        Esqueci minha senha
-                    </button>
-                </div>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                        <i class="fa-solid fa-lock"></i>
-                    </span>
-                    <input type="password" id="senha" name="senha" required placeholder="••••••••"
-                        class="w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-900 focus:border-blue-900 outline-none text-slate-800">
-                    <button type="button" id="toggle-senha" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
-                        <i class="fa-solid fa-eye"></i>
-                    </button>
-                </div>
-            </div>
-
-            <button type="submit" id="btn-entrar"
-                class="w-full bg-blue-950 hover:bg-blue-900 text-white font-semibold py-3 rounded-lg shadow-md transition flex items-center justify-center gap-2">
-                <span>Acessar Sistema</span>
-                <i class="fa-solid fa-arrow-right-to-bracket"></i>
-            </button>
-        </form>
-
-        <!-- Rodapé -->
-        <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 text-center">
-            <p class="text-xs text-slate-500">Acesso restrito às Comissões de Seleção, Julgadora e Administração.</p>
-        </div>
-    </div>
-
-    <!-- Modal de Recuperação de Senha -->
-    <div id="modal-recuperacao" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                    <i class="fa-solid fa-key text-amber-500"></i> Recuperar Senha
-                </h2>
-                <button type="button" id="btn-fechar-recuperacao" class="text-slate-400 hover:text-slate-600">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <p class="text-sm text-slate-600 mb-4">
-                Informe seu <strong>NIP</strong> cadastrado. Enviaremos um link de redefinição de senha para o e-mail vinculado ao seu perfil.
-            </p>
-
-            <div id="alerta-recuperacao" class="hidden mb-4 p-3 rounded-lg text-xs font-medium"></div>
-
-            <form id="form-recuperacao" class="space-y-4">
+            <!-- Formulário de Login por NIP -->
+            <form id="form-login" class="space-y-4">
                 <div>
-                    <label for="nip-recuperacao" class="block text-xs font-semibold text-slate-700 uppercase mb-1">NIP do Usuário</label>
-                    <input type="text" id="nip-recuperacao" required maxlength="10" placeholder="99.9999.99"
-                        oninput="aplicarMascaraNIP(this)"
-                        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-900 outline-none font-mono tracking-wider">
+                    <label for="login-nip" class="block text-xs font-bold uppercase text-slate-700 mb-1">NIP (Número de Identificação Pessoal)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-id-badge"></i>
+                        </span>
+                        <input type="text" id="login-nip" placeholder="99.9999.99" maxlength="10" required
+                            oninput="aplicarMascaraNIP(this)"
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-900 focus:border-blue-900 outline-none">
+                    </div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" id="btn-cancelar-recuperacao" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">
-                        Cancelar
-                    </button>
-                    <button type="submit" id="btn-enviar-recuperacao" class="px-4 py-2 text-sm font-semibold bg-blue-950 hover:bg-blue-900 text-white rounded-lg flex items-center gap-2">
-                        <i class="fa-solid fa-paper-plane"></i> Enviar Link
-                    </button>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="login-senha" class="block text-xs font-bold uppercase text-slate-700">Senha de Acesso</label>
+                        <button type="button" onclick="alternarTelaRecuperacao(true)" class="text-xs font-semibold text-blue-800 hover:underline">
+                            Esqueci minha senha
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="login-senha" placeholder="••••••••" required
+                            class="w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-900 focus:border-blue-900 outline-none">
+                        <button type="button" onclick="alternarVisibilidadeSenha('login-senha', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
+
+                <button type="submit" id="btn-entrar"
+                    class="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm">
+                    <i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema
+                </button>
             </form>
+
+            <!-- Formulário de Recuperação de Senha -->
+            <form id="form-recuperar" class="hidden space-y-4">
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900">
+                    Informe seu <strong>NIP</strong>. Enviaremos um link de redefinição de senha para o e-mail cadastrado no seu perfil.
+                </div>
+
+                <div>
+                    <label for="rec-nip" class="block text-xs font-bold uppercase text-slate-700 mb-1">NIP Cadastrado</label>
+                    <input type="text" id="rec-nip" placeholder="99.9999.99" maxlength="10" required
+                        oninput="aplicarMascaraNIP(this)"
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-900 outline-none">
+                </div>
+
+                <button type="submit" id="btn-recuperar"
+                    class="w-full bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold py-3 rounded-xl shadow transition text-sm">
+                    <i class="fa-solid fa-envelope mr-1"></i> Enviar Link de Recuperação
+                </button>
+
+                <button type="button" onclick="alternarTelaRecuperacao(false)" class="w-full text-center text-xs font-semibold text-slate-600 hover:text-slate-900 pt-1">
+                    &larr; Voltar para o Login
+                </button>
+            </form>
+        </div>
+
+        <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 text-center text-[11px] text-slate-500">
+            Acesso restrito aos membros das Comissões e Administração • Com4ºDN
         </div>
     </div>
 
     <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script>
-        // Redireciona automaticamente se já estiver logado
-        (async () => {
-            const perfil = await AuthService.obterUsuarioLogado(false);
-            if (perfil) {
+        document.addEventListener('DOMContentLoaded', async () => {
+            const usuario = await AuthService.obterUsuarioLogado(false);
+            if (usuario) {
                 window.location.href = 'app.html';
-            }
-        })();
-
-        const alertaBox = document.getElementById('alerta-box');
-        function mostrarAlerta(elemento, mensagem, tipo = 'erro') {
-            elemento.textContent = mensagem;
-            elemento.className = tipo === 'sucesso'
-                ? 'mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : 'mx-6 mt-5 p-3.5 rounded-lg text-sm font-medium bg-red-50 text-red-800 border border-red-200';
-            elemento.classList.remove('hidden');
-        }
-
-        // Alternar visualização de senha
-        document.getElementById('toggle-senha').addEventListener('click', () => {
-            const inputSenha = document.getElementById('senha');
-            const icone = document.querySelector('#toggle-senha i');
-            if (inputSenha.type === 'password') {
-                inputSenha.type = 'text';
-                icone.classList.replace('fa-eye', 'fa-eye-slash');
-            } else {
-                inputSenha.type = 'password';
-                icone.classList.replace('fa-eye-slash', 'fa-eye');
             }
         });
 
-        // Submit Login
+        function exibirAlerta(msg, tipo = 'erro') {
+            const box = document.getElementById('alerta-login');
+            box.textContent = msg;
+            box.className = `mb-4 p-3 rounded-lg text-xs font-semibold ${
+                tipo === 'erro' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+            }`;
+            box.classList.remove('hidden');
+        }
+
+        function alternarTelaRecuperacao(mostrar) {
+            document.getElementById('alerta-login').classList.add('hidden');
+            document.getElementById('form-login').classList.toggle('hidden', mostrar);
+            document.getElementById('form-recuperar').classList.toggle('hidden', !mostrar);
+        }
+
+        function alternarVisibilidadeSenha(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            const icon = btn.querySelector('i');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash';
+            } else {
+                inp.type = 'password';
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
         document.getElementById('form-login').addEventListener('submit', async (e) => {
             e.preventDefault();
-            alertaBox.classList.add('hidden');
             const btn = document.getElementById('btn-entrar');
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Autenticando...';
 
             try {
-                const nip = document.getElementById('nip').value.trim();
-                const senha = document.getElementById('senha').value;
-                await AuthService.loginComNIP(nip, senha);
+                const nip = document.getElementById('login-nip').value.trim();
+                const senha = document.getElementById('login-senha').value;
+                await AuthService.loginPorNIP(nip, senha);
                 window.location.href = 'app.html';
             } catch (err) {
-                mostrarAlerta(alertaBox, err.message, 'erro');
+                exibirAlerta(err.message || 'Falha ao realizar login.');
                 btn.disabled = false;
-                btn.innerHTML = '<span>Acessar Sistema</span> <i class="fa-solid fa-arrow-right-to-bracket"></i>';
+                btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema';
             }
         });
 
-        // Controles Modal Recuperação
-        const modal = document.getElementById('modal-recuperacao');
-        const alertaRec = document.getElementById('alerta-recuperacao');
-
-        document.getElementById('btn-abrir-recuperacao').addEventListener('click', () => {
-            alertaRec.classList.add('hidden');
-            document.getElementById('nip-recuperacao').value = document.getElementById('nip').value;
-            modal.classList.remove('hidden');
-        });
-
-        ['btn-fechar-recuperacao', 'btn-cancelar-recuperacao'].forEach(id => {
-            document.getElementById(id).addEventListener('click', () => modal.classList.add('hidden'));
-        });
-
-        document.getElementById('form-recuperacao').addEventListener('submit', async (e) => {
+        document.getElementById('form-recuperar').addEventListener('submit', async (e) => {
             e.preventDefault();
-            alertaRec.classList.add('hidden');
-            const btn = document.getElementById('btn-enviar-recuperacao');
+            const btn = document.getElementById('btn-recuperar');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...';
 
             try {
-                const nip = document.getElementById('nip-recuperacao').value.trim();
-                const emailMascarado = await AuthService.recuperarSenhaPorNIP(nip);
-                alertaRec.textContent = `Link de recuperação enviado para ${emailMascarado}. Verifique sua caixa de entrada ou spam.`;
-                alertaRec.className = 'mb-4 p-3 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
-                alertaRec.classList.remove('hidden');
+                const nip = document.getElementById('rec-nip').value.trim();
+                const emailMasc = await AuthService.recuperarSenhaPorNIP(nip);
+                exibirAlerta(`Link de recuperação enviado para ${emailMasc}. Verifique sua caixa de entrada ou spam.`, 'sucesso');
             } catch (err) {
-                alertaRec.textContent = err.message;
-                alertaRec.className = 'mb-4 p-3 rounded-lg text-xs font-medium bg-red-50 text-red-800 border border-red-200';
-                alertaRec.classList.remove('hidden');
+                exibirAlerta(err.message || 'Não foi possível enviar o e-mail de recuperação.');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Link';
             }
         });
     </script>
