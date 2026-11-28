@@ -48,6 +48,23 @@ let filaFotosCadastro = [];
 let lightboxFotos = [];
 let lightboxIndiceAtual = 0;
 
+// Helper para garantir que todo Bloco seja sempre BLOCO_PADRAO / ALBATROZ
+function normalizarRegistroUnidade(r) {
+    const isBloco = r.categoria === 'BLOCO_PADRAO' || /^bloco\b/i.test((r.identificacao || '').trim());
+    if (isBloco) {
+        return {
+            ...r,
+            categoria: 'BLOCO_PADRAO',
+            vila: 'ALBATROZ',
+            grupo_concorrencia: 'ALBATROZ',
+            omr: 'BNVC',
+            permissionario_posto: null,
+            permissionario_nome: null
+        };
+    }
+    return r;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     usuarioAtual = await AuthService.obterUsuarioLogado(true);
     if (!usuarioAtual) return;
@@ -128,7 +145,7 @@ function configurarFiltrosSelecaoPorOMR() {
     const selectVila = document.getElementById('filtro-selecao-vila');
     const selectCat = document.getElementById('filtro-selecao-categoria');
 
-    badgeOmr.textContent = `Jurisdição: ${usuarioAtual.omr}`;
+    badgeOmr.textContent = `OMR: ${usuarioAtual.omr}`;
     selectVila.innerHTML = '';
 
     if (usuarioAtual.omr === 'CIABA') {
@@ -234,7 +251,7 @@ async function carregarDadosDoCiclo() {
         .select('*')
         .order('identificacao', { ascending: true });
 
-    todosResultadosHistoricos = allRes || [];
+    todosResultadosHistoricos = (allRes || []).map(normalizarRegistroUnidade);
     participacoesCache = todosResultadosHistoricos.filter(r => r.ciclo_id === cicloAtivo.id);
 
     const idsPart = participacoesCache.map(p => p.participacao_id);
@@ -500,7 +517,7 @@ function renderizarDashboardAdmin() {
         const alvo = elegiveis.filter(p => p.omr === m.omr).length;
         const feitos = avaliacoesSelecaoCiclo.filter(a => a.avaliador_id === m.id).length;
         return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border ${feitos >= alvo && alvo > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-700'}">
-            <strong>${m.posto_graduacao} ${m.nome_guerra}</strong> (${m.omr}): ${feitos}/${alvo}
+            <strong>${m.posto_graduacao} ${m.nome_guerra}</strong> (OMR ${m.omr}): ${feitos}/${alvo}
         </span>`;
     }).join(' ');
 
@@ -601,6 +618,7 @@ function ajustarFormularioCategoria() {
             return ajustarFormularioCategoria();
         }
         selectVila.add(new Option('Vila Naval Albatroz', 'ALBATROZ'));
+        selectVila.value = 'ALBATROZ';
         grupoPerm.classList.add('hidden');
         lblId.textContent = 'Identificação do Bloco (Ex: Bloco Alfa, Bloco Bravo...)';
     } else {
@@ -682,10 +700,16 @@ document.getElementById('form-cadastro-imovel').addEventListener('submit', async
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
 
     try {
-        const categoria = document.getElementById('cad-categoria').value;
-        const vila = document.getElementById('cad-vila').value;
+        let categoria = document.getElementById('cad-categoria').value;
+        let identificacao = document.getElementById('cad-identificacao').value.trim();
+
+        // Se o nome começar com "Bloco", garante categoria BLOCO_PADRAO e vila ALBATROZ
+        if (/^bloco\b/i.test(identificacao)) {
+            categoria = 'BLOCO_PADRAO';
+        }
+
+        const vila = categoria === 'BLOCO_PADRAO' ? 'ALBATROZ' : document.getElementById('cad-vila').value;
         const omr = vila === 'CIABA' ? 'CIABA' : 'BNVC';
-        const identificacao = document.getElementById('cad-identificacao').value.trim();
         const permPosto = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-posto').value.trim() : null;
         const permNome = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-nome').value.trim() : null;
 
@@ -772,12 +796,13 @@ function renderizarListaSelecao() {
         const capa = fotos.length > 0 ? fotos[0].public_url : null;
         const minhaAval = minhasAvaliacoesSelecao[p.participacao_id];
         const podeAvaliar = (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO' || usuarioAtual.perfil === 'admin') && p.elegivel;
+        const isBloco = p.categoria === 'BLOCO_PADRAO';
+        const etiquetaBadge = isBloco ? 'BLOCO • ALBATROZ' : `PNR • ${p.vila}`;
 
         let statusHtml = '';
         if (!p.elegivel) {
             statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800"><i class="fa-solid fa-ban mr-1"></i>Impedido</span>`;
         } else if (minhaAval) {
-            // Na avaliação individual exibe número inteiro
             statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check mr-1"></i>Sua Nota: ${Math.round(Number(minhaAval.media_ficha))}</span>`;
         } else {
             statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">Pendente</span>`;
@@ -792,7 +817,7 @@ function renderizarListaSelecao() {
                     : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-400"><i class="fa-solid fa-camera text-3xl mb-1"></i><span class="text-xs">Toque para adicionar fotos</span></div>`
                 }
                 <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-950/90 text-white">
-                    ${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO' : 'PNR'} • ${p.vila}
+                    ${etiquetaBadge}
                 </span>
                 <span class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded bg-black/70 text-white text-xs">
                     <i class="fa-solid fa-images mr-1"></i> ${fotos.length}
@@ -805,7 +830,7 @@ function renderizarListaSelecao() {
                         <h3 class="font-bold text-base text-slate-900">${p.identificacao}</h3>
                         ${statusHtml}
                     </div>
-                    ${p.permissionario_nome ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${p.permissionario_posto || ''} ${p.permissionario_nome}</p>` : ''}
+                    ${!isBloco && p.permissionario_nome ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${p.permissionario_posto || ''} ${p.permissionario_nome}</p>` : ''}
                     <p class="text-xs text-slate-500 mt-1">Média Final Comissão (${p.qtd_avaliadores_selecao} aval.): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
                 </div>
 
@@ -836,7 +861,7 @@ function abrirFichaSelecao(participacaoId) {
     document.getElementById('ficha-sel-participacao-id').value = participacaoId;
     const isBloco = p.categoria === 'BLOCO_PADRAO';
     document.getElementById('ficha-sel-badge').textContent = isBloco ? 'Anexo AC • Bloco Padrão' : 'Anexo AB • PNR Padrão';
-    document.getElementById('ficha-sel-titulo').textContent = `${p.identificacao} (${p.vila})`;
+    document.getElementById('ficha-sel-titulo').textContent = isBloco ? `${p.identificacao} (ALBATROZ)` : `${p.identificacao} (${p.vila})`;
 
     const itens = isBloco ? ITENS_ANEXO_AC_BLOCO : ITENS_ANEXO_AB_PNR;
     const avalAnterior = minhasAvaliacoesSelecao[participacaoId] || {};
@@ -930,7 +955,6 @@ function recalcularPreviewSelecao() {
             }
         }
     }
-    // Média final exibida com 2 casas decimais
     document.getElementById('ficha-sel-media-preview').textContent = qtd > 0 ? (soma / qtd).toFixed(2) : '0.00';
 }
 
@@ -1032,6 +1056,8 @@ function renderizarListaJulgadora() {
         const capa = fotos.length > 0 ? fotos[0].public_url : null;
         const meuVoto = minhasAvaliacoesJulgadora[p.participacao_id];
         const podeVotar = cicloAtivo.fase_atual === 'JULGAMENTO' || usuarioAtual.perfil === 'admin';
+        const isBloco = p.categoria === 'BLOCO_PADRAO';
+        const etiquetaBadge = isBloco ? 'BLOCO • ALBATROZ' : `PNR • ${p.grupo_concorrencia}`;
 
         return `
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
@@ -1042,7 +1068,7 @@ function renderizarListaJulgadora() {
                     : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-400"><i class="fa-solid fa-image text-3xl mb-1"></i><span class="text-xs">Sem fotos anexadas</span></div>`
                 }
                 <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500 text-blue-950 shadow">
-                    ${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO' : 'PNR'} • ${p.grupo_concorrencia}
+                    ${etiquetaBadge}
                 </span>
                 <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded bg-black/75 text-white text-xs font-semibold">
                     <i class="fa-solid fa-expand mr-1"></i> ${fotos.length} foto(s)
@@ -1083,7 +1109,7 @@ function abrirFichaJulgadora(participacaoId) {
     if (!p) return;
 
     document.getElementById('ficha-julg-participacao-id').value = participacaoId;
-    document.getElementById('ficha-julg-titulo').textContent = `${p.identificacao} (${p.vila})`;
+    document.getElementById('ficha-julg-titulo').textContent = p.categoria === 'BLOCO_PADRAO' ? `${p.identificacao} (ALBATROZ)` : `${p.identificacao} (${p.vila})`;
     const voto = minhasAvaliacoesJulgadora[participacaoId] || {};
 
     const notaArea = voto.area_externa !== undefined && voto.area_externa !== null ? Math.round(Number(voto.area_externa)) : 8;
@@ -1157,7 +1183,9 @@ document.getElementById('form-ficha-julgadora').addEventListener('submit', async
 function abrirGaleriaFotos(participacaoId, permitirUpload) {
     participacaoFotosAtualId = participacaoId;
     const p = participacoesCache.find(item => item.participacao_id === participacaoId);
-    document.getElementById('modal-fotos-titulo').textContent = `Fotos: ${p.identificacao} (${p.vila})`;
+    document.getElementById('modal-fotos-titulo').textContent = p.categoria === 'BLOCO_PADRAO'
+        ? `Fotos: ${p.identificacao} (ALBATROZ)`
+        : `Fotos: ${p.identificacao} (${p.vila})`;
 
     const podeGerenciar = permitirUpload && (usuarioAtual.perfil === 'admin' || usuarioAtual.perfil === 'comissao_selecao');
     const boxUpload = document.getElementById('box-upload-extra');
@@ -1201,7 +1229,9 @@ function abrirLightbox(participacaoId, indiceInicial = 0) {
     lightboxFotos = fotos;
     lightboxIndiceAtual = indiceInicial;
 
-    document.getElementById('lightbox-titulo').textContent = p ? `${p.identificacao} • ${p.vila}` : 'Fotos do Imóvel';
+    document.getElementById('lightbox-titulo').textContent = p
+        ? (p.categoria === 'BLOCO_PADRAO' ? `${p.identificacao} • ALBATROZ` : `${p.identificacao} • ${p.vila}`)
+        : 'Fotos do Imóvel';
     atualizarImagemLightbox();
     document.getElementById('modal-lightbox').classList.remove('hidden');
 }
@@ -1325,6 +1355,7 @@ function renderizarRankings() {
             const notaJulg = Number(item.media_julgadora).toFixed(2);
             const empatado = Number(notaJulg) > 0 && contagemNotas[notaJulg] > 1;
             const isPresidente = usuarioAtual.perfil === 'presidente_julgadora' || usuarioAtual.perfil === 'admin';
+            const vilaExibicao = item.categoria === 'BLOCO_PADRAO' ? 'ALBATROZ' : item.vila;
 
             let badgeColocacao = `<span class="font-bold text-slate-600">${pos}º</span>`;
             if (item.colocacao_final) {
@@ -1337,8 +1368,8 @@ function renderizarRankings() {
             return `
             <tr class="${item.colocacao_final ? 'bg-amber-50/70' : 'hover:bg-slate-50'}">
                 <td class="p-3">${badgeColocacao}</td>
-                <td class="p-3 font-bold text-slate-900">${item.identificacao} <span class="text-xs font-normal text-slate-500">(${item.vila})</span></td>
-                ${!ocultarPermissionario ? `<td class="p-3 text-xs text-slate-600">${item.permissionario_nome ? `${item.permissionario_posto || ''} ${item.permissionario_nome}` : '—'}</td>` : ''}
+                <td class="p-3 font-bold text-slate-900">${item.identificacao} <span class="text-xs font-normal text-slate-500">(${vilaExibicao})</span></td>
+                ${!ocultarPermissionario ? `<td class="p-3 text-xs text-slate-600">${item.categoria !== 'BLOCO_PADRAO' && item.permissionario_nome ? `${item.permissionario_posto || ''} ${item.permissionario_nome}` : '—'}</td>` : ''}
                 <td class="p-3 text-center font-semibold text-slate-700">${Number(item.media_selecao).toFixed(2)} <span class="text-[11px] text-slate-400">(${item.qtd_avaliadores_selecao})</span></td>
                 <td class="p-3 text-center">
                     ${item.classificado_fase_2
@@ -1477,9 +1508,10 @@ function gerarRelatorioHistorico() {
             </thead>
             <tbody>
                 ${dados.map(d => {
+                    const isBloco = d.categoria === 'BLOCO_PADRAO';
                     let resultadoTxt = 'Inspecionado';
                     if (d.colocacao_final) {
-                        resultadoTxt = d.categoria === 'BLOCO_PADRAO'
+                        resultadoTxt = isBloco
                             ? '1º LUGAR (BLOCO PADRÃO)'
                             : `${d.colocacao_final}º LUGAR (+${d.colocacao_final === 1 ? 6 : d.colocacao_final === 2 ? 4 : 2} meses)`;
                     } else if (d.classificado_fase_2) {
@@ -1491,9 +1523,9 @@ function gerarRelatorioHistorico() {
                     return `
                     <tr class="${d.colocacao_final ? 'bg-amber-50/60 font-semibold' : ''}">
                         <td class="p-2 border border-slate-300">${d.ciclo_descricao}</td>
-                        <td class="p-2 border border-slate-300">${d.categoria === 'BLOCO_PADRAO' ? 'Bloco Padrão' : 'PNR Padrão'} • ${d.vila}</td>
+                        <td class="p-2 border border-slate-300">${isBloco ? 'BLOCO • ALBATROZ' : `PNR • ${d.vila}`}</td>
                         <td class="p-2 border border-slate-300 font-bold">${d.identificacao}</td>
-                        <td class="p-2 border border-slate-300">${d.permissionario_nome ? `${d.permissionario_posto || ''} ${d.permissionario_nome}` : 'Área Comum / Bloco'}</td>
+                        <td class="p-2 border border-slate-300">${!isBloco && d.permissionario_nome ? `${d.permissionario_posto || ''} ${d.permissionario_nome}` : 'Área Comum / Bloco'}</td>
                         <td class="p-2 border border-slate-300 text-center">${Number(d.media_selecao).toFixed(2)}</td>
                         <td class="p-2 border border-slate-300 text-center">${d.classificado_fase_2 ? Number(d.media_julgadora).toFixed(2) : '—'}</td>
                         <td class="p-2 border border-slate-300 text-center font-bold">${resultadoTxt}</td>
@@ -1551,9 +1583,9 @@ function renderizarPainelAdmin() {
     const tbodyImp = document.getElementById('tbody-impedimentos');
     tbodyImp.innerHTML = participacoesCache.map(p => `
         <tr>
-            <td class="p-3 text-xs font-semibold">${p.categoria === 'BLOCO_PADRAO' ? 'Bloco' : 'PNR'} • ${p.vila}</td>
+            <td class="p-3 text-xs font-semibold">${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO • ALBATROZ' : `PNR • ${p.vila}`}</td>
             <td class="p-3 font-bold">${p.identificacao}</td>
-            <td class="p-3 text-xs text-slate-600">${p.permissionario_nome || '—'}</td>
+            <td class="p-3 text-xs text-slate-600">${p.categoria !== 'BLOCO_PADRAO' && p.permissionario_nome ? p.permissionario_nome : '—'}</td>
             <td class="p-3 text-xs">${p.bloqueado_vencedor_anterior ? '<span class="text-red-600 font-bold">Sim (Bloqueado)</span>' : 'Não'}</td>
             <td class="p-3 text-center">
                 <input type="checkbox" ${p.notificado_ultimos_6m ? 'checked' : ''}
