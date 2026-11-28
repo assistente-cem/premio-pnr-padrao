@@ -92,6 +92,7 @@ function configurarInterfacePorPerfil() {
     const btnAdmin = document.querySelector('[data-tab="tab-admin"]');
     const btnUsuarios = document.querySelector('[data-tab="tab-usuarios"]');
     const btnSelecao = document.querySelector('[data-tab="tab-selecao"]');
+    const btnCadastroImovel = document.querySelector('[data-tab="tab-cadastro-imovel"]');
     const btnJulgadora = document.querySelector('[data-tab="tab-julgadora"]');
     const btnResultados = document.querySelector('[data-tab="tab-resultados"]');
     const btnRelatorios = document.querySelector('[data-tab="tab-relatorios"]');
@@ -100,12 +101,14 @@ function configurarInterfacePorPerfil() {
         btnAdmin.classList.remove('hidden');
         btnUsuarios.classList.remove('hidden');
         btnSelecao.classList.remove('hidden');
+        btnCadastroImovel.classList.remove('hidden');
         btnJulgadora.classList.remove('hidden');
         btnResultados.classList.remove('hidden');
         btnRelatorios.classList.remove('hidden');
         ativarAba('tab-admin');
     } else if (p === 'comissao_selecao') {
         btnSelecao.classList.remove('hidden');
+        btnCadastroImovel.classList.remove('hidden');
         btnRelatorios.classList.remove('hidden');
         configurarFiltrosSelecaoPorOMR();
         ativarAba('tab-selecao');
@@ -157,6 +160,8 @@ function ativarAba(tabId) {
 
     if (tabId === 'tab-usuarios') {
         carregarUsuariosAdmin();
+    } else if (tabId === 'tab-cadastro-imovel') {
+        prepararAbaCadastroImovel();
     } else if (tabId === 'tab-relatorios') {
         gerarRelatorioHistorico();
     }
@@ -219,13 +224,7 @@ async function selecionarCiclo(cicloId) {
     document.getElementById('header-subtitulo').textContent = `${cicloAtivo.descricao} • ${nomesFase[cicloAtivo.fase_atual]}`;
     document.getElementById('badge-fase-ciclo').textContent = nomesFase[cicloAtivo.fase_atual];
 
-    const btnNovo = document.getElementById('btn-novo-imovel');
-    if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO' || usuarioAtual.perfil === 'admin') {
-        btnNovo.classList.remove('hidden');
-    } else {
-        btnNovo.classList.add('hidden');
-    }
-
+    prepararAbaCadastroImovel();
     await carregarDadosDoCiclo();
 }
 
@@ -561,14 +560,22 @@ async function importarImoveisCicloAnterior() {
 }
 
 // ==============================================================================
-// 5. FASE 1: COMISSÃO DE AVALIAÇÃO (COMPARTILHADA + CÂMERA/ARQUIVO)
+// 5. ABA DE CADASTRO DE IMÓVEL / BLOCO & INSPEÇÃO COMPARTILHADA
 // ==============================================================================
-function abrirModalImovel() {
-    document.getElementById('form-cadastro-imovel').reset();
-    filaFotosCadastro = [];
-    document.getElementById('resumo-fotos-cadastro').textContent = 'Nenhuma foto selecionada.';
-    ajustarFormularioCategoria();
-    document.getElementById('modal-imovel').classList.remove('hidden');
+function prepararAbaCadastroImovel() {
+    const form = document.getElementById('form-cadastro-imovel');
+    const aviso = document.getElementById('aviso-fase-cadastro');
+    if (!form || !cicloAtivo) return;
+
+    const permitido = cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO' || usuarioAtual.perfil === 'admin';
+    if (permitido) {
+        form.classList.remove('hidden');
+        aviso.classList.add('hidden');
+        ajustarFormularioCategoria();
+    } else {
+        form.classList.add('hidden');
+        aviso.classList.remove('hidden');
+    }
 }
 
 function adicionarArquivosFilaCadastro(fileList) {
@@ -672,7 +679,7 @@ document.getElementById('form-cadastro-imovel').addEventListener('submit', async
     e.preventDefault();
     const btn = document.getElementById('btn-salvar-imovel');
     btn.disabled = true;
-    btn.textContent = 'Otimizando e salvando...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
 
     try {
         const categoria = document.getElementById('cad-categoria').value;
@@ -713,14 +720,19 @@ document.getElementById('form-cadastro-imovel').addEventListener('submit', async
             await uploadArquivosStorage(partData.id, filaFotosCadastro);
         }
 
-        mostrarToast('Imóvel/Bloco cadastrado e disponibilizado para toda a comissão!');
-        fecharModal('modal-imovel');
+        document.getElementById('form-cadastro-imovel').reset();
+        filaFotosCadastro = [];
+        document.getElementById('resumo-fotos-cadastro').textContent = 'Nenhuma foto selecionada.';
+        ajustarFormularioCategoria();
+
+        mostrarToast('Imóvel/Bloco cadastrado! Redirecionando para Inspeção...');
         await carregarDadosDoCiclo();
+        ativarAba('tab-selecao');
     } catch (err) {
         mostrarToast(err.message || 'Erro ao cadastrar imóvel.', 'erro');
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Salvar Cadastro';
+        btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Salvar Cadastro';
     }
 });
 
@@ -746,7 +758,12 @@ function renderizarListaSelecao() {
     });
 
     if (lista.length === 0) {
-        grid.innerHTML = '<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-500 text-sm border">Nenhum imóvel/bloco cadastrado para este filtro.</div>';
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-500 text-sm border space-y-3">
+            <p>Nenhum imóvel/bloco encontrado para este filtro.</p>
+            <button onclick="ativarAba('tab-cadastro-imovel')" class="bg-blue-950 text-white px-4 py-2 rounded-lg text-xs font-semibold">
+                <i class="fa-solid fa-plus mr-1"></i> Ir para Cadastrar Imóvel
+            </button>
+        </div>`;
         return;
     }
 
@@ -760,7 +777,8 @@ function renderizarListaSelecao() {
         if (!p.elegivel) {
             statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800"><i class="fa-solid fa-ban mr-1"></i>Impedido</span>`;
         } else if (minhaAval) {
-            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check mr-1"></i>Sua Nota: ${Number(minhaAval.media_ficha).toFixed(2)}</span>`;
+            // Na avaliação individual exibe número inteiro
+            statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check mr-1"></i>Sua Nota: ${Math.round(Number(minhaAval.media_ficha))}</span>`;
         } else {
             statusHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">Pendente</span>`;
         }
@@ -788,7 +806,7 @@ function renderizarListaSelecao() {
                         ${statusHtml}
                     </div>
                     ${p.permissionario_nome ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${p.permissionario_posto || ''} ${p.permissionario_nome}</p>` : ''}
-                    <p class="text-xs text-slate-500 mt-1">Média Comissão (${p.qtd_avaliadores_selecao} aval.): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
+                    <p class="text-xs text-slate-500 mt-1">Média Final Comissão (${p.qtd_avaliadores_selecao} aval.): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
                 </div>
 
                 <div class="pt-2 border-t flex gap-2">
@@ -808,6 +826,9 @@ function renderizarListaSelecao() {
     }).join('');
 }
 
+// ==============================================================================
+// 6. FICHA DE AVALIAÇÃO FASE 1 COM SLIDER (0 A 10) + CAIXA INTEIRA
+// ==============================================================================
 function abrirFichaSelecao(participacaoId) {
     const p = participacoesCache.find(item => item.participacao_id === participacaoId);
     if (!p) return;
@@ -827,17 +848,24 @@ function abrirFichaSelecao(participacaoId) {
         const campo = `item_${num}`;
         const valorSalvo = avalAnterior[campo];
         const isNA = avalAnterior.id && (valorSalvo === null || valorSalvo === undefined);
+        const notaInteira = (!isNA && valorSalvo !== undefined && valorSalvo !== null) ? Math.round(Number(valorSalvo)) : 8;
 
         return `
-        <div class="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="p-3.5 bg-white flex flex-col md:flex-row md:items-center justify-between gap-3">
             <label class="text-xs sm:text-sm text-slate-700 flex-1">${texto}</label>
-            <div class="flex items-center gap-2 shrink-0">
-                <input type="number" id="input-${campo}" step="0.01" min="1" max="10"
-                    value="${!isNA && valorSalvo ? valorSalvo : ''}"
+            <div class="flex items-center gap-2.5 shrink-0">
+                <input type="range" id="slider-${campo}" min="0" max="10" step="1"
+                    value="${notaInteira}"
+                    ${isNA ? 'disabled' : ''}
+                    oninput="sincronizarSliderCaixa('${campo}', this.value)"
+                    class="w-28 sm:w-36 h-2 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-blue-950 disabled:opacity-40">
+
+                <input type="number" id="input-${campo}" step="1" min="0" max="10"
+                    value="${isNA ? '' : notaInteira}"
                     ${isNA ? 'disabled' : 'required'}
-                    oninput="recalcularPreviewSelecao()"
-                    placeholder="1.00 - 10.00"
-                    class="w-28 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-right disabled:bg-slate-100 disabled:text-slate-400">
+                    oninput="sincronizarSliderCaixa('${campo}', this.value)"
+                    class="w-14 border border-slate-300 rounded-lg px-2 py-1 text-sm font-bold text-center text-blue-950 disabled:bg-slate-100 disabled:text-slate-400">
+
                 <label class="flex items-center gap-1 text-xs font-semibold text-slate-600 cursor-pointer select-none bg-slate-100 px-2.5 py-1.5 rounded-lg">
                     <input type="checkbox" id="na-${campo}" ${isNA ? 'checked' : ''} onchange="alternarNA('${campo}')"> N/A
                 </label>
@@ -849,16 +877,40 @@ function abrirFichaSelecao(participacaoId) {
     document.getElementById('modal-ficha-selecao').classList.remove('hidden');
 }
 
+function sincronizarSliderCaixa(campo, valorBruto) {
+    const slider = document.getElementById(`slider-${campo}`);
+    const input = document.getElementById(`input-${campo}`);
+
+    if (valorBruto === '') {
+        recalcularPreviewSelecao();
+        return;
+    }
+
+    let val = parseInt(valorBruto, 10);
+    if (isNaN(val)) val = 0;
+    if (val < 0) val = 0;
+    if (val > 10) val = 10;
+
+    slider.value = val;
+    input.value = val;
+    recalcularPreviewSelecao();
+}
+
 function alternarNA(campo) {
     const chk = document.getElementById(`na-${campo}`);
     const inp = document.getElementById(`input-${campo}`);
+    const slider = document.getElementById(`slider-${campo}`);
+
     if (chk.checked) {
         inp.value = '';
         inp.disabled = true;
         inp.required = false;
+        slider.disabled = true;
     } else {
         inp.disabled = false;
         inp.required = true;
+        slider.disabled = false;
+        inp.value = slider.value || 8;
     }
     recalcularPreviewSelecao();
 }
@@ -871,13 +923,14 @@ function recalcularPreviewSelecao() {
         const chk = document.getElementById(`na-${campo}`);
         const inp = document.getElementById(`input-${campo}`);
         if (chk && !chk.checked && inp.value !== '') {
-            const val = parseFloat(inp.value);
+            const val = parseInt(inp.value, 10);
             if (!isNaN(val)) {
                 soma += val;
                 qtd++;
             }
         }
     }
+    // Média final exibida com 2 casas decimais
     document.getElementById('ficha-sel-media-preview').textContent = qtd > 0 ? (soma / qtd).toFixed(2) : '0.00';
 }
 
@@ -899,7 +952,7 @@ document.getElementById('form-ficha-selecao').addEventListener('submit', async (
             const campo = `item_${String(i).padStart(2, '0')}`;
             const isNA = document.getElementById(`na-${campo}`).checked;
             const val = document.getElementById(`input-${campo}`).value;
-            payload[campo] = isNA ? null : parseFloat(val);
+            payload[campo] = isNA ? null : parseInt(val, 10);
         }
 
         const { error } = await supabaseClient
@@ -920,7 +973,7 @@ document.getElementById('form-ficha-selecao').addEventListener('submit', async (
 });
 
 // ==============================================================================
-// 6. FASE 2: COMISSÃO JULGADORA (TOP 5 POR VILA + SEM NOME DE PERMISSIONÁRIO)
+// 7. FASE 2: COMISSÃO JULGADORA (SLIDER 0 A 10 + TOP 5 + ANONIMATO)
 // ==============================================================================
 function obterFinalistasFase2() {
     const elegiveis = participacoesCache.filter(p => p.classificado_fase_2 && p.elegivel);
@@ -1001,11 +1054,11 @@ function renderizarListaJulgadora() {
                     <div class="flex items-center justify-between gap-2 mb-1">
                         <h3 class="font-bold text-base text-slate-900">${p.identificacao}</h3>
                         ${meuVoto
-                            ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Seu Voto: ${Number(meuVoto.media_ficha).toFixed(2)}</span>`
+                            ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Seu Voto: ${Math.round(Number(meuVoto.media_ficha))}</span>`
                             : `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">Aguardando voto</span>`
                         }
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Nota Fase 1 (Com. Seleção): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
+                    <p class="text-xs text-slate-500 mt-1">Média Final Fase 1 (Seleção): <strong>${Number(p.media_selecao).toFixed(2)}</strong></p>
                 </div>
 
                 <div class="pt-2 border-t flex gap-2">
@@ -1033,16 +1086,37 @@ function abrirFichaJulgadora(participacaoId) {
     document.getElementById('ficha-julg-titulo').textContent = `${p.identificacao} (${p.vila})`;
     const voto = minhasAvaliacoesJulgadora[participacaoId] || {};
 
-    document.getElementById('julg-area-externa').value = voto.area_externa || '';
-    document.getElementById('julg-estrutura').value = voto.estrutura || '';
-    atualizarPreviewJulgadora();
+    const notaArea = voto.area_externa !== undefined && voto.area_externa !== null ? Math.round(Number(voto.area_externa)) : 8;
+    const notaEst = voto.estrutura !== undefined && voto.estrutura !== null ? Math.round(Number(voto.estrutura)) : 8;
+
+    sincronizarJulgadora('area-externa', notaArea);
+    sincronizarJulgadora('estrutura', notaEst);
 
     document.getElementById('modal-ficha-julgadora').classList.remove('hidden');
 }
 
+function sincronizarJulgadora(quesito, valorBruto) {
+    const slider = document.getElementById(`slider-julg-${quesito}`);
+    const input = document.getElementById(`julg-${quesito}`);
+
+    if (valorBruto === '') {
+        atualizarPreviewJulgadora();
+        return;
+    }
+
+    let val = parseInt(valorBruto, 10);
+    if (isNaN(val)) val = 0;
+    if (val < 0) val = 0;
+    if (val > 10) val = 10;
+
+    slider.value = val;
+    input.value = val;
+    atualizarPreviewJulgadora();
+}
+
 function atualizarPreviewJulgadora() {
-    const a = parseFloat(document.getElementById('julg-area-externa').value);
-    const e = parseFloat(document.getElementById('julg-estrutura').value);
+    const a = parseInt(document.getElementById('julg-area-externa').value, 10);
+    const e = parseInt(document.getElementById('julg-estrutura').value, 10);
     document.getElementById('ficha-julg-media-preview').textContent = (!isNaN(a) && !isNaN(e)) ? ((a + e) / 2).toFixed(2) : '0.00';
 }
 
@@ -1053,8 +1127,8 @@ document.getElementById('form-ficha-julgadora').addEventListener('submit', async
 
     try {
         const participacaoId = document.getElementById('ficha-julg-participacao-id').value;
-        const area_externa = parseFloat(document.getElementById('julg-area-externa').value);
-        const estrutura = parseFloat(document.getElementById('julg-estrutura').value);
+        const area_externa = parseInt(document.getElementById('julg-area-externa').value, 10);
+        const estrutura = parseInt(document.getElementById('julg-estrutura').value, 10);
 
         const { error } = await supabaseClient
             .from('avaliacoes_julgadora')
@@ -1078,7 +1152,7 @@ document.getElementById('form-ficha-julgadora').addEventListener('submit', async
 });
 
 // ==============================================================================
-// 7. GALERIA DE FOTOS E LIGHTBOX COM SETAS DE NAVEGAÇÃO
+// 8. GALERIA DE FOTOS E LIGHTBOX COM SETAS DE NAVEGAÇÃO
 // ==============================================================================
 function abrirGaleriaFotos(participacaoId, permitirUpload) {
     participacaoFotosAtualId = participacaoId;
@@ -1200,7 +1274,7 @@ async function excluirFoto(fotoId, storagePath) {
 }
 
 // ==============================================================================
-// 8. APURAÇÃO, RANKING E DESEMPATE DO PRESIDENTE
+// 9. APURAÇÃO, RANKING (2 CASAS DECIMAIS NA MÉDIA FINAL) E DESEMPATE
 // ==============================================================================
 function renderizarRankings() {
     const container = document.getElementById('container-rankings');
@@ -1296,8 +1370,8 @@ function renderizarRankings() {
                             <th class="p-3">Posição</th>
                             <th class="p-3">Imóvel / Bloco</th>
                             ${!ocultarPermissionario ? '<th class="p-3">Permissionário</th>' : ''}
-                            <th class="p-3 text-center">Média Seleção (Fase 1)</th>
-                            <th class="p-3 text-center">Média Julgadora (Fase 2)</th>
+                            <th class="p-3 text-center">Média Final Seleção</th>
+                            <th class="p-3 text-center">Média Final Julgadora</th>
                             <th class="p-3 text-right">Ação</th>
                         </tr>
                     </thead>
@@ -1352,7 +1426,7 @@ async function homologarResultadoFinal() {
 }
 
 // ==============================================================================
-// 9. RELATÓRIOS HISTÓRICOS (CANDIDATOS E VENCEDORES)
+// 10. RELATÓRIOS HISTÓRICOS (CANDIDATOS E VENCEDORES)
 // ==============================================================================
 function gerarRelatorioHistorico() {
     const cicloFiltro = document.getElementById('rel-ciclo').value;
@@ -1431,7 +1505,7 @@ function gerarRelatorioHistorico() {
 }
 
 // ==============================================================================
-// 10. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
+// 11. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
 // ==============================================================================
 document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) => {
     e.preventDefault();
