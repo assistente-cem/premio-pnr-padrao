@@ -3,168 +3,170 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel de Avaliação | Prêmio PNR Padrão e Bloco Padrão - Com4ºDN</title>
-    <link rel="icon" type="image/png" href="icone.png">
+    <title>Prêmio PNR Padrão e Bloco Padrão • Com4ºDN</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         @media print {
-            body * { visibility: hidden; }
-            #area-impressao-relatorio, #area-impressao-relatorio * { visibility: visible; }
-            #area-impressao-relatorio {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                background: white !important;
-                padding: 0 !important;
-                margin: 0 !important;
-                box-shadow: none !important;
-                border: none !important;
-            }
             .no-print { display: none !important; }
+            body { background: #fff !important; }
         }
     </style>
 </head>
-<body class="bg-slate-100 min-h-screen flex flex-col text-slate-800">
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
-    <!-- Barra Superior -->
-    <header class="bg-blue-950 text-white shadow-lg border-b-4 border-amber-500 sticky top-0 z-40 no-print">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <!-- CABEÇALHO INSTITUCIONAL -->
+    <header class="bg-blue-950 text-white shadow-lg no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-                <img src="icone.png" alt="Brasão Com4ºDN" class="w-11 h-11 object-contain shrink-0 drop-shadow">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-blue-950 flex items-center justify-center font-extrabold text-lg shadow">
+                    <i class="fa-solid fa-anchor"></i>
+                </div>
                 <div>
-                    <h1 class="font-bold text-base sm:text-lg leading-tight">Prêmio PNR Padrão & Bloco Padrão</h1>
-                    <p class="text-xs text-amber-300" id="header-subtitulo">Carregando ciclo ativo...</p>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+                        Prêmio PNR Padrão e Bloco Padrão
+                    </h1>
+                    <p id="header-subtitulo" class="text-xs text-blue-200">Comando do 4º Distrito Naval • NORDINAVNORTE 02.4-01D</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 ml-auto">
-                <div class="text-right">
-                    <p class="text-xs sm:text-sm font-semibold" id="user-nome-guerra">...</p>
-                    <p class="text-[11px] text-amber-300 font-medium" id="user-perfil-badge">...</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2 bg-blue-900/70 px-3 py-1.5 rounded-xl border border-blue-800">
+                    <label for="select-ciclo" class="text-[11px] uppercase font-bold text-amber-300">Ciclo:</label>
+                    <select id="select-ciclo" class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer">
+                        <option value="">Carregando...</option>
+                    </select>
                 </div>
-                <button onclick="AuthService.logout()" title="Sair do Sistema"
-                    class="bg-red-600/90 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                    <span class="hidden sm:inline">Sair</span>
+
+                <span id="badge-fase-ciclo" class="hidden sm:inline-block px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+                    Fase
+                </span>
+
+                <div class="flex items-center gap-2.5 pl-2 border-l border-blue-800">
+                    <div class="text-right">
+                        <p id="user-nome-guerra" class="text-xs font-extrabold text-white leading-tight">Militar</p>
+                        <p id="user-perfil-badge" class="text-[11px] text-blue-200 leading-tight">Perfil</p>
+                    </div>
+                    <button onclick="AuthService.sair()" title="Sair do Sistema"
+                        class="w-9 h-9 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center text-xs shadow transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BARRA DE NAVEGAÇÃO POR ABAS -->
+        <nav class="bg-blue-900/80 border-t border-blue-800">
+            <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 py-1.5">
+                <button data-tab="tab-admin" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-sliders mr-1.5"></i> Painel Admin
+                </button>
+                <button data-tab="tab-usuarios" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-users-gear mr-1.5"></i> Usuários
+                </button>
+                <button data-tab="tab-cadastro-imovel" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-house-chimney-medical mr-1.5"></i> Cadastrar Imóvel / Bloco
+                </button>
+                <button data-tab="tab-selecao" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-clipboard-check mr-1.5"></i> Comissão de Seleção (Fase 1)
+                </button>
+                <button data-tab="tab-julgadora" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-gavel mr-1.5"></i> Comissão Julgadora (Fase 2)
+                </button>
+                <button data-tab="tab-resultados" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-trophy mr-1.5"></i> Classificação & Resultados
+                </button>
+                <button data-tab="tab-pendencias" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-list-check mr-1.5"></i> Pendências de Voto
+                </button>
+                <button data-tab="tab-relatorios" class="tab-btn hidden px-3.5 py-2 rounded-lg text-xs font-bold text-blue-100 hover:bg-blue-950/60 whitespace-nowrap transition">
+                    <i class="fa-solid fa-file-lines mr-1.5"></i> Relatórios & Atas
                 </button>
             </div>
-        </div>
-
-        <!-- Seletor de Ciclo + Navegação por Perfil -->
-        <div class="bg-blue-900/95 border-t border-blue-800">
-            <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                    <label for="select-ciclo" class="text-xs font-semibold text-amber-300 uppercase">Ciclo:</label>
-                    <select id="select-ciclo" class="bg-blue-950 text-white text-xs sm:text-sm border border-blue-700 rounded-lg px-3 py-1.5 outline-none focus:border-amber-400">
-                        <option value="">Nenhum ciclo cadastrado</option>
-                    </select>
-                    <span id="badge-fase-ciclo" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-blue-950">...</span>
-                </div>
-
-                <nav id="nav-tabs" class="flex flex-wrap gap-1.5">
-                    <button data-tab="tab-admin" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-gauge-high mr-1"></i> Painel Admin
-                    </button>
-                    <button data-tab="tab-usuarios" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-users mr-1"></i> Usuários
-                    </button>
-                    <button data-tab="tab-selecao" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-clipboard-check mr-1"></i> Avaliação (Seleção)
-                    </button>
-                    <button data-tab="tab-cadastro-imovel" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-house-medical mr-1"></i> Cadastrar Imóvel
-                    </button>
-                    <button data-tab="tab-julgadora" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-gavel mr-1"></i> Votação (Julgadora)
-                    </button>
-                    <button data-tab="tab-resultados" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-trophy mr-1"></i> Apuração
-                    </button>
-                    <button data-tab="tab-pendencias" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-user-clock mr-1"></i> Pendências de Voto
-                    </button>
-                    <button data-tab="tab-relatorios" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-file-lines mr-1"></i> Relatórios & Atas
-                    </button>
-                </nav>
-            </div>
-        </div>
+        </nav>
     </header>
 
-    <!-- Toast de Notificação -->
-    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white transition-all no-print"></div>
-
-    <!-- Conteúdo Principal -->
+    <!-- CONTEÚDO PRINCIPAL -->
     <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
 
-        <!-- ===================================================================== -->
-        <!-- ABA 1: PAINEL DO ADMINISTRADOR (CICLOS, QUÓRUM E IMPEDIMENTOS)        -->
-        <!-- ===================================================================== -->
+        <!-- =====================================================================
+             ABA 1: PAINEL ADMINISTRATIVO
+        ====================================================================== -->
         <section id="tab-admin" class="tab-content hidden space-y-6">
             <div id="admin-kpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
-            <!-- Gestão de Ciclos e Fluxo de Fases -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-                    <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-calendar-check mr-2 text-amber-500"></i>1. Ciclos Semestrais / Anuais & Fluxo</h2>
-                    <button type="button" onclick="importarImoveisCicloAnterior()" id="btn-importar-base"
-                        class="hidden bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-file-import"></i> Importar Imóveis/Blocos do Ciclo Anterior
-                    </button>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Criar Novo Ciclo -->
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h2 class="text-sm font-extrabold uppercase text-blue-950 border-b pb-2">
+                        <i class="fa-solid fa-calendar-plus mr-1.5 text-amber-500"></i> Criar Novo Ciclo Semestral
+                    </h2>
+                    <form id="form-novo-ciclo" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ano</label>
+                                <input type="number" id="ciclo-ano" value="2026" min="2024" max="2040" required
+                                    class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Semestre</label>
+                                <select id="ciclo-semestre" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                    <option value="1">1º Semestre (Inclui CIABA)</option>
+                                    <option value="2">2º Semestre (Somente BNVC)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Ciclo Anterior (Bloqueio de Vencedores)</label>
+                            <select id="ciclo-anterior" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                <option value="">Nenhum</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg text-xs shadow">
+                            <i class="fa-solid fa-plus mr-1"></i> Abrir Ciclo
+                        </button>
+                    </form>
                 </div>
 
-                <form id="form-novo-ciclo" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ano</label>
-                        <input type="number" id="ciclo-ano" value="2026" min="2025" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <!-- Controle de Fases e Quórum -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                        <h2 class="text-sm font-extrabold uppercase text-blue-950">
+                            <i class="fa-solid fa-gears mr-1.5 text-amber-500"></i> Controle do Ciclo Ativo e Quórum
+                        </h2>
+                        <button id="btn-importar-base" onclick="importarImoveisCicloAnterior()"
+                            class="hidden bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-file-import mr-1"></i> Importar Imóveis do Ciclo Anterior
+                        </button>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Semestre</label>
-                        <select id="ciclo-semestre" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="1">1º Semestre (Inclui CIABA Anual)</option>
-                            <option value="2">2º Semestre (Apenas BNVC)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ciclo Anterior (Bloqueio Vencedores)</label>
-                        <select id="ciclo-anterior" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="">Nenhum</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="bg-blue-950 hover:bg-blue-900 text-white font-semibold py-2 px-4 rounded-lg text-sm">
-                        <i class="fa-solid fa-plus mr-1"></i> Criar Novo Ciclo
-                    </button>
-                </form>
 
-                <div id="painel-controle-fase" class="bg-slate-50 border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs font-bold uppercase text-slate-500">Controle de Fase do Ciclo Ativo</p>
-                        <p class="text-sm font-semibold text-slate-800" id="texto-fase-admin">...</p>
+                    <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
+                        <p id="texto-fase-admin" class="text-xs font-semibold text-blue-950">Carregando status da fase...</p>
+                        <div id="botoes-fase-admin" class="flex flex-wrap gap-2"></div>
                     </div>
-                    <div id="botoes-fase-admin" class="flex flex-wrap gap-2"></div>
+
+                    <div id="painel-quorum-comissoes"></div>
                 </div>
-
-                <div id="painel-quorum-comissoes" class="pt-2"></div>
             </div>
 
-            <!-- Controle de Impedimentos (Notificações nos últimos 6 meses) -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
-                <div>
-                    <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-ban mr-2 text-red-600"></i>2. Impedimentos (Unidades Notificadas nos Últimos 6 Meses)</h2>
-                    <p class="text-xs text-slate-500">Marque as unidades notificadas pelas OMR até os dias 30 de junho e 30 de dezembro (Itens 19.1 f e 19.2 f).</p>
+            <!-- Controle de Impedimentos / Notificações nos últimos 6 meses -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 bg-slate-50 border-b flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-blue-950">Controle de Elegibilidade e Notificações (Últimos 6 Meses)</h3>
+                        <p class="text-xs text-slate-500">Marque unidades notificadas pela OMR ou já bloqueadas por premiação anterior.</p>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
                         <thead>
-                            <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                            <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b">
                                 <th class="p-3">Categoria / Vila</th>
                                 <th class="p-3">Imóvel / Bloco</th>
                                 <th class="p-3">Permissionário</th>
-                                <th class="p-3">Venceu Ciclo Ant.?</th>
-                                <th class="p-3 text-center">Notificado (6 meses)</th>
+                                <th class="p-3">Vencedor Anterior</th>
+                                <th class="p-3 text-center">Notificado (Impedido)</th>
                             </tr>
                         </thead>
                         <tbody id="tbody-impedimentos" class="divide-y divide-slate-200"></tbody>
@@ -173,100 +175,113 @@
             </div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 2: GESTÃO E LISTAGEM COMPLETA DE USUÁRIOS                         -->
-        <!-- ===================================================================== -->
+        <!-- =====================================================================
+             ABA 2: GESTÃO DE USUÁRIOS (ADMIN)
+        ====================================================================== -->
         <section id="tab-usuarios" class="tab-content hidden space-y-6">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <h2 class="text-sm font-extrabold uppercase text-blue-950 border-b pb-2">
+                    <i class="fa-solid fa-user-plus mr-1.5 text-amber-500"></i> Cadastrar Novo Membro / Operador
+                </h2>
+                <form id="form-criar-usuario-direto" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
-                        <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-users-gear mr-2 text-amber-500"></i>Usuários Cadastrados no Sistema</h2>
-                        <p class="text-xs text-slate-500">Cadastre novos membros das comissões ou operadores de cadastramento e consulte todos os usuários.</p>
-                    </div>
-                    <span id="contador-usuarios-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-950">0 usuários</span>
-                </div>
-
-                <!-- Formulário de Cadastro Direto -->
-                <form id="form-criar-usuario-direto" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">NIP (99.9999.99)</label>
-                        <input type="text" id="usr-nip" placeholder="99.9999.99" maxlength="10" oninput="aplicarMascaraNIP(this)" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP (99.9999.99)</label>
+                        <input type="text" id="usr-nip" required placeholder="00.0000.00"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">E-mail (Para recuperação)</label>
-                        <input type="email" id="usr-email" placeholder="militar@marinha.mil.br" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">E-mail Institucional / Pessoal</label>
+                        <input type="email" id="usr-email" required placeholder="nome@marinha.mil.br"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Senha Inicial (Mín. 6 díg.)</label>
-                        <input type="text" id="usr-senha" placeholder="Ex: Marinha@2026" minlength="6" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Senha Inicial</label>
+                        <input type="password" id="usr-senha" required minlength="6" placeholder="Mín. 6 caracteres"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Posto / Graduação</label>
-                        <input type="text" id="usr-posto" placeholder="Ex: CMG, CC, 1º Ten, SO" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Posto / Graduação</label>
+                        <input type="text" id="usr-posto" required placeholder="Ex: CC, 1T, SO-MR..."
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nome de Guerra</label>
-                        <input type="text" id="usr-guerra" placeholder="Ex: SILVA" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs uppercase">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome de Guerra</label>
+                        <input type="text" id="usr-guerra" required placeholder="Ex: SILVA"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome Completo</label>
+                        <input type="text" id="usr-completo" required placeholder="Nome completo do militar ou civil"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nome Completo</label>
-                        <input type="text" id="usr-completo" placeholder="Nome completo do militar" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Perfil de Acesso</label>
-                        <select id="usr-papel" required onchange="atualizarOpcoesFuncaoComissao()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                            <option value="cadastramento">Cadastramento (Apenas Cadastro de Imóveis)</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Perfil de Acesso</label>
+                        <select id="usr-papel" onchange="atualizarOpcoesFuncaoComissao()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="cadastramento">Cadastramento</option>
                             <option value="comissao_selecao">Comissão de Seleção</option>
-                            <option value="comissao_julgadora">Comissão Julgadora</option>
+                            <option value="comissao_julgadora">Membro Comissão Julgadora</option>
                             <option value="presidente_julgadora">Presidente Comissão Julgadora</option>
-                            <option value="admin">Administrador</option>
+                            <option value="admin">Administrador do Sistema</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">OMR</label>
-                        <select id="usr-omr" required onchange="atualizarOpcoesFuncaoComissao()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                            <option value="BNVC">BNVC (Espadarte/Albatroz/Veleiro/UMI)</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">OMR / Jurisdição</label>
+                        <select id="usr-omr" onchange="atualizarOpcoesFuncaoComissao()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="BNVC">BNVC</option>
                             <option value="CIABA">CIABA</option>
-                            <option value="COM4DN">Com4ºDN</option>
+                            <option value="COM4DN">COM4DN</option>
                         </select>
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Tipo de Membro / Função na Comissão</label>
-                        <select id="usr-funcao" required onchange="verificarFuncaoOutros()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"></select>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função na Comissão</label>
+                        <select id="usr-funcao" onchange="verificarFuncaoOutros()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        </select>
                     </div>
-                    <div id="box-usr-funcao-outros" class="hidden sm:col-span-2">
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Especifique a Função (Outros)</label>
-                        <input type="text" id="usr-funcao-outros" placeholder="Ex: Secretário da Comissão, Suplente..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    <div id="box-usr-funcao-outros" class="hidden">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função</label>
+                        <input type="text" id="usr-funcao-outros" placeholder="Descreva a função..."
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
-                    <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
-                        <button type="submit" id="btn-criar-usuario" class="bg-blue-950 hover:bg-blue-900 text-white font-semibold px-5 py-2.5 rounded-lg text-xs flex items-center gap-2 shadow">
+                    <div class="sm:col-span-full flex justify-end pt-1">
+                        <button type="submit" id="btn-criar-usuario"
+                            class="bg-blue-950 hover:bg-blue-900 text-white font-bold px-5 py-2.5 rounded-lg text-xs shadow flex items-center gap-2">
                             <i class="fa-solid fa-user-plus"></i> Cadastrar Novo Usuário
                         </button>
                     </div>
                 </form>
+            </div>
 
-                <!-- Filtro de Busca na Lista de Usuários -->
-                <div class="flex flex-wrap gap-3 items-center pt-2">
-                    <input type="text" id="busca-usuarios" oninput="renderizarTabelaUsuarios()" placeholder="Buscar por NIP, Nome, OMR ou Função na Comissão..."
-                        class="flex-1 min-w-[240px] border border-slate-300 rounded-lg px-3.5 py-2 text-sm outline-none focus:border-blue-900">
-                    <select id="filtro-perfil-usuarios" onchange="renderizarTabelaUsuarios()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                        <option value="TODOS">Todos os Perfis</option>
-                        <option value="admin">Administradores</option>
-                        <option value="cadastramento">Cadastramento</option>
-                        <option value="comissao_selecao">Comissão de Seleção</option>
-                        <option value="comissao_julgadora">Comissão Julgadora</option>
-                        <option value="presidente_julgadora">Presidente Julgadora</option>
-                    </select>
+            <!-- Lista de Usuários -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-extrabold text-blue-950">Usuários Cadastrados</h3>
+                        <span id="contador-usuarios-badge" class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-xs font-bold">0</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input type="text" id="busca-usuarios" oninput="renderizarTabelaUsuarios()" placeholder="Buscar por NIP, nome, função..."
+                            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-56">
+                        <select id="filtro-perfil-usuarios" onchange="renderizarTabelaUsuarios()"
+                            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white">
+                            <option value="TODOS">Todos os Perfis</option>
+                            <option value="admin">Administrador</option>
+                            <option value="cadastramento">Cadastramento</option>
+                            <option value="comissao_selecao">Comissão de Seleção</option>
+                            <option value="comissao_julgadora">Comissão Julgadora</option>
+                            <option value="presidente_julgadora">Presidente Julgadora</option>
+                        </select>
+                    </div>
                 </div>
-
-                <!-- Tabela Completa de Usuários -->
-                <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
                         <thead>
-                            <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                            <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b">
                                 <th class="p-3">NIP</th>
-                                <th class="p-3">Posto / Nome de Guerra</th>
-                                <th class="p-3">Nome Completo</th>
+                                <th class="p-3">Militar</th>
+                                <th class="p-3">Nome Completo / E-mail</th>
                                 <th class="p-3">Perfil / OMR</th>
                                 <th class="p-3">Função na Comissão</th>
                                 <th class="p-3 text-center">Status</th>
@@ -279,223 +294,206 @@
             </div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 3: COMISSÃO DE SELEÇÃO — AVALIAÇÃO DOS IMÓVEIS                    -->
-        <!-- ===================================================================== -->
-        <section id="tab-selecao" class="tab-content hidden space-y-4">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2">
-                        <h2 class="text-base sm:text-lg font-bold text-blue-950">Imóveis & Blocos para Avaliação</h2>
-                        <span id="badge-omr-selecao" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900"></span>
-                    </div>
-
-                    <div class="flex items-center gap-3 flex-1 max-w-sm">
-                        <div class="flex-1 bg-slate-200 rounded-full h-2.5">
-                            <div id="barra-progresso-selecao" class="bg-emerald-600 h-2.5 rounded-full transition-all" style="width: 0%"></div>
-                        </div>
-                        <span id="texto-progresso-selecao" class="text-xs font-bold text-blue-950 whitespace-nowrap">0 / 0</span>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2.5 items-center pt-2 border-t border-slate-100">
-                    <select id="filtro-selecao-categoria" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm bg-slate-50">
-                        <option value="TODOS">Todas as Categorias</option>
-                        <option value="PNR_PADRAO">PNR Padrão (Anexo AB)</option>
-                        <option value="BLOCO_PADRAO">Bloco Padrão - Albatroz (Anexo AC)</option>
-                    </select>
-                    <select id="filtro-selecao-vila" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm bg-slate-50"></select>
-                    <select id="filtro-selecao-status" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm bg-slate-50">
-                        <option value="TODOS">Todos os Status</option>
-                        <option value="PENDENTES">Pendentes minha avaliação</option>
-                        <option value="AVALIADOS">Já avaliados por mim</option>
-                    </select>
-                </div>
-            </div>
-
-            <div id="grid-selecao" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-        </section>
-
-        <!-- ===================================================================== -->
-        <!-- ABA 4: CADASTRAR IMÓVEL / BLOCO (EXCLUSIVO PREFEITO E CADASTRAMENTO)  -->
-        <!-- ===================================================================== -->
+        <!-- =====================================================================
+             ABA 3: CADASTRO DE IMÓVEL / BLOCO (PREFEITO E CADASTRAMENTO)
+        ====================================================================== -->
         <section id="tab-cadastro-imovel" class="tab-content hidden space-y-6">
-            <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
-                <div class="border-b pb-3">
-                    <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-house-medical mr-2 text-amber-500"></i>Cadastrar Novo Imóvel / Bloco no Ciclo</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Acesso exclusivo aos perfis de <strong>Cadastramento</strong> e <strong>Prefeito</strong>. As unidades cadastradas ficam imediatamente visíveis para avaliação.</p>
-                </div>
-
-                <div id="aviso-fase-cadastro" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-xl text-xs font-semibold">
-                    A Fase 1 (Cadastro e Seleção) já foi encerrada neste ciclo. Novos cadastros estão bloqueados.
-                </div>
-
-                <form id="form-cadastro-imovel" class="space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Categoria</label>
-                            <select id="cad-categoria" onchange="ajustarFormularioCategoria()" required class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm">
-                                <option value="PNR_PADRAO">PNR Padrão</option>
-                                <option value="BLOCO_PADRAO">Bloco Padrão (Albatroz)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Vila Naval</label>
-                            <select id="cad-vila" required class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"></select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label id="lbl-identificacao" class="block text-xs font-bold uppercase text-slate-700 mb-1">Identificação do PNR</label>
-                        <input type="text" id="cad-identificacao" required placeholder="Ex: Casa 14 - Rua B / Bloco Alfa" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm">
-                    </div>
-
-                    <div id="grupo-permissionario" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Posto/Grad</label>
-                            <input type="text" id="cad-perm-posto" placeholder="Ex: CC, 1º SG" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Nome do Permissionário</label>
-                            <input type="text" id="cad-perm-nome" placeholder="Nome completo (oculto para Julgadora)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm">
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
-                        <label class="block text-xs font-bold text-slate-700 uppercase">Fotos do Imóvel / Bloco</label>
-                        <input type="file" id="cad-foto-camera" accept="image/*" capture="environment" class="hidden" onchange="adicionarArquivosFilaCadastro(this.files)">
-                        <input type="file" id="cad-foto-arquivo" accept="image/*" multiple class="hidden" onchange="adicionarArquivosFilaCadastro(this.files)">
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <button type="button" onclick="document.getElementById('cad-foto-camera').click()"
-                                class="bg-blue-900 hover:bg-blue-950 text-white py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-camera"></i> Tirar Foto (Câmera)
-                            </button>
-                            <button type="button" onclick="document.getElementById('cad-foto-arquivo').click()"
-                                class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-folder-open"></i> Escolher Arquivo
-                            </button>
-                        </div>
-                        <p id="resumo-fotos-cadastro" class="text-xs text-slate-600 font-medium">Nenhuma foto selecionada.</p>
-                    </div>
-
-                    <div class="flex justify-end gap-3 pt-3 border-t">
-                        <button type="submit" id="btn-salvar-imovel" class="px-6 py-2.5 text-sm font-bold bg-blue-950 hover:bg-blue-900 text-white rounded-lg shadow">
-                            <i class="fa-solid fa-check mr-1"></i> Salvar Cadastro
-                        </button>
-                    </div>
-                </form>
+            <div id="aviso-fase-cadastro" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                <i class="fa-solid fa-lock mr-1.5"></i> O cadastramento de novas unidades está disponível apenas durante a Fase 1 (Seleção) para os perfis autorizados.
             </div>
 
-            <!-- Lista de unidades já cadastradas no ciclo para conferência -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
-                <h3 class="text-base font-bold text-blue-950"><i class="fa-solid fa-list-check mr-2 text-amber-500"></i>Unidades Cadastradas neste Ciclo</h3>
+            <form id="form-cadastro-imovel" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <h2 class="text-sm font-extrabold uppercase text-blue-950 border-b pb-2">
+                    <i class="fa-solid fa-house-chimney-medical mr-1.5 text-amber-500"></i> Cadastrar Unidade Participante no Ciclo
+                </h2>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Categoria do Concurso</label>
+                        <select id="cad-categoria" onchange="ajustarFormularioCategoria()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="PNR_PADRAO">PNR Padrão (Casa / Apartamento)</option>
+                            <option value="BLOCO_PADRAO">Bloco Padrão (Exclusivo Vila Albatroz)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Vila Naval</label>
+                        <select id="cad-vila" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+                    </div>
+                    <div>
+                        <label id="lbl-identificacao" class="block text-xs font-bold text-slate-700 mb-1">Identificação do PNR</label>
+                        <input type="text" id="cad-identificacao" required placeholder="Ex: Casa 14 - Rua B"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                </div>
+
+                <div id="grupo-permissionario" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Posto/Grad. do Permissionário</label>
+                        <input type="text" id="cad-perm-posto" placeholder="Ex: CT, 1SG, SO..."
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome do Permissionário</label>
+                        <input type="text" id="cad-perm-nome" placeholder="Nome completo ou de guerra do permissionário"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2">
+                    <p class="text-xs font-bold text-slate-700"><i class="fa-solid fa-camera mr-1 text-blue-950"></i> Fotografias da Fachada / Áreas Externas</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="cursor-pointer px-3 py-2 rounded-lg bg-blue-950 hover:bg-blue-900 text-white text-xs font-semibold">
+                            <i class="fa-solid fa-camera mr-1"></i> Tirar Foto (Câmera)
+                            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="adicionarArquivosFilaCadastro(this.files)">
+                        </label>
+                        <label class="cursor-pointer px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">
+                            <i class="fa-solid fa-folder-open mr-1"></i> Escolher da Galeria
+                            <input type="file" accept="image/*" multiple class="hidden" onchange="adicionarArquivosFilaCadastro(this.files)">
+                        </label>
+                        <span id="resumo-fotos-cadastro" class="text-xs text-slate-500">Nenhuma foto selecionada.</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit" id="btn-salvar-imovel"
+                        class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 py-2.5 rounded-lg text-xs shadow">
+                        <i class="fa-solid fa-check mr-1"></i> Salvar Cadastro
+                    </button>
+                </div>
+            </form>
+
+            <!-- Resumo das unidades já cadastradas -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                <h3 class="text-sm font-extrabold uppercase text-blue-950">Unidades Cadastradas neste Ciclo</h3>
                 <div id="lista-unidades-cadastradas-resumo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
             </div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 5: COMISSÃO JULGADORA (TOP 5 POR VILA, SEM NOME DE PERMISSIONÁRIO) -->
-        <!-- ===================================================================== -->
-        <section id="tab-julgadora" class="tab-content hidden space-y-5">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <!-- =====================================================================
+             ABA 4: COMISSÃO DE SELEÇÃO (FASE 1 - ANEXOS AB / AC)
+        ====================================================================== -->
+        <section id="tab-selecao" class="tab-content hidden space-y-5">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
                 <div class="space-y-1 flex-1 min-w-[240px]">
-                    <h2 class="text-lg font-bold text-blue-950">Comissão Julgadora — Eleição Final (Anexo AD)</h2>
-                    <p class="text-xs text-slate-500">Exibindo exclusivamente os <strong>5 melhores PNR de cada grupo de vila</strong> e os Blocos concorrentes para eleição dos vencedores (julgamento anônimo sem identificação do permissionário).</p>
-                    <div class="pt-2 max-w-md">
-                        <div class="flex justify-between text-xs font-semibold mb-1">
-                            <span class="text-slate-600">Seu progresso de votação:</span>
-                            <span id="texto-progresso-julgadora" class="text-blue-950">0 / 0 votados</span>
-                        </div>
-                        <div class="w-full bg-slate-200 rounded-full h-2">
-                            <div id="barra-progresso-julgadora" class="bg-amber-500 h-2 rounded-full transition-all" style="width: 0%"></div>
-                        </div>
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span class="text-blue-950">Seu Progresso de Avaliação <span id="badge-omr-selecao" class="ml-1 px-2 py-0.5 rounded bg-blue-100 text-blue-900">OMR</span></span>
+                        <span id="texto-progresso-selecao" class="text-slate-600">0 / 0 avaliados (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="barra-progresso-selecao" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
                     </div>
                 </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <select id="filtro-selecao-categoria" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="TODOS">Todas Categorias</option>
+                        <option value="PNR_PADRAO">PNR Padrão</option>
+                        <option value="BLOCO_PADRAO">Bloco Padrão</option>
+                    </select>
+                    <select id="filtro-selecao-vila" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="TODAS">Todas as Vilas</option>
+                    </select>
+                    <select id="filtro-selecao-status" onchange="renderizarListaSelecao()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="TODOS">Todos os Status</option>
+                        <option value="PENDENTES">Pendentes de Avaliação</option>
+                        <option value="AVALIADOS">Já Avaliados por Mim</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-                <select id="filtro-julgadora-grupo" onchange="renderizarListaJulgadora()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                    <option value="TODOS">Todos os Grupos / Categorias</option>
-                    <option value="PNR_ESPADARTE">PNR Padrão — Espadarte (Top 5)</option>
-                    <option value="PNR_ALBATROZ">PNR Padrão — Albatroz (Top 5)</option>
-                    <option value="PNR_VELEIRO / UMI">PNR Padrão — Veleiro / UMI (Top 5)</option>
-                    <option value="PNR_CIABA">PNR Padrão — CIABA (Top 5)</option>
-                    <option value="BLOCO_ALBATROZ">Bloco Padrão — Albatroz</option>
-                </select>
-                <select id="filtro-julgadora-status" onchange="renderizarListaJulgadora()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                    <option value="TODOS">Todos os Candidatos</option>
-                    <option value="PENDENTES">Aguardando meu voto</option>
-                    <option value="VOTADOS">Já votados por mim</option>
-                </select>
-            </div>
-
-            <div id="grid-julgadora" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+            <div id="grid-selecao" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 6: APURAÇÃO EM TEMPO REAL & DESEMPATE DO PRESIDENTE               -->
-        <!-- ===================================================================== -->
-        <section id="tab-resultados" class="tab-content hidden space-y-6">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-lg font-bold text-blue-950">Quadro de Apuração e Classificação</h2>
-                    <p class="text-xs text-slate-500">Médias finais consolidadas da Comissão de Seleção (Fase 1) e Comissão Julgadora (Fase 2).</p>
+        <!-- =====================================================================
+             ABA 5: COMISSÃO JULGADORA (FASE 2 - ANEXO AD)
+        ====================================================================== -->
+        <section id="tab-julgadora" class="tab-content hidden space-y-5">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div class="space-y-1 flex-1 min-w-[240px]">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span class="text-blue-950">Seu Progresso de Julgamento (Finalistas Top 5 / Blocos)</span>
+                        <span id="texto-progresso-julgadora" class="text-slate-600">0 / 0 votados (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="barra-progresso-julgadora" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
                 </div>
-                <div id="acoes-presidente-admin" class="flex flex-wrap gap-2"></div>
+
+                <div class="flex flex-wrap gap-2">
+                    <select id="filtro-julgadora-grupo" onchange="renderizarListaJulgadora()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="TODOS">Todos os Grupos</option>
+                        <option value="PNR_ESPADARTE">PNR • Espadarte</option>
+                        <option value="PNR_ALBATROZ">PNR • Albatroz</option>
+                        <option value="PNR_VELEIRO / UMI">PNR • Veleiro / UMI</option>
+                        <option value="PNR_CIABA">PNR • CIABA</option>
+                        <option value="BLOCO_ALBATROZ">Bloco • Albatroz</option>
+                    </select>
+                    <select id="filtro-julgadora-status" onchange="renderizarListaJulgadora()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="TODOS">Todos</option>
+                        <option value="PENDENTES">Aguardando Meu Voto</option>
+                        <option value="VOTADOS">Já Votados por Mim</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="grid-julgadora" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- =====================================================================
+             ABA 6: CLASSIFICAÇÃO & RESULTADOS
+        ====================================================================== -->
+        <section id="tab-resultados" class="tab-content hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-extrabold text-blue-950">Classificação Consolidada do Ciclo</h2>
+                    <p class="text-xs text-slate-500">Apuração automática das médias das Comissões de Seleção e Julgadora.</p>
+                </div>
+                <div id="acoes-presidente-admin"></div>
             </div>
 
             <div id="container-rankings" class="space-y-6"></div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 7: PENDÊNCIAS DE VOTAÇÃO (ADMIN, PREFEITO, IMEDIATO E COMANDANTE) -->
-        <!-- ===================================================================== -->
-        <section id="tab-pendencias" class="tab-content hidden space-y-6">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
-                <div class="border-b pb-3">
-                    <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-user-clock mr-2 text-amber-500"></i>Acompanhamento de Votação — Membros Pendentes</h2>
-                    <p class="text-xs text-slate-500">Verificação nominal dos membros das Comissões de Seleção e Julgadora que ainda não registraram voto. (Membros com função <strong>Outros</strong> e perfil <strong>Cadastramento</strong> não são exigidos para fechamento automático).</p>
+        <!-- =====================================================================
+             ABA 7: PENDÊNCIAS DE VOTAÇÃO
+        ====================================================================== -->
+        <section id="tab-pendencias" class="tab-content hidden space-y-5">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-extrabold text-blue-950">Acompanhamento de Votação por Membro</h2>
+                    <p class="text-xs text-slate-500">Verificação nominal de avaliações pendentes nas Fases 1 e 2.</p>
                 </div>
-
-                <div id="container-pendencias-votacao" class="space-y-6"></div>
+                <button onclick="carregarDadosDoCiclo()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+                    <i class="fa-solid fa-rotate mr-1"></i> Atualizar
+                </button>
             </div>
+
+            <div id="container-pendencias-votacao" class="space-y-5"></div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ABA 8: RELATÓRIOS HISTÓRICOS & ATAS OFICIAIS (CANDIDATOS/VENCEDORES)  -->
-        <!-- ===================================================================== -->
-        <section id="tab-relatorios" class="tab-content hidden space-y-6">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4 no-print">
-                <div class="flex flex-wrap items-center justify-between gap-4">
+        <!-- =====================================================================
+             ABA 8: RELATÓRIOS & ATAS
+        ====================================================================== -->
+        <section id="tab-relatorios" class="tab-content hidden space-y-5">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-3 no-print">
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 flex-1">
                     <div>
-                        <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-file-contract mr-2 text-amber-500"></i>Relatórios Históricos — Candidatos e Vencedores</h2>
-                        <p class="text-xs text-slate-500">Consulte o histórico de imóveis selecionados como candidatos e vencedores por ciclo e emita o relatório oficial.</p>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Ciclo</label>
+                        <select id="rel-ciclo" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"></select>
                     </div>
-                    <button onclick="window.print()" class="bg-blue-950 hover:bg-blue-900 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 shadow">
-                        <i class="fa-solid fa-print"></i> Imprimir / Salvar PDF
-                    </button>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ciclo / Edição</label>
-                        <select id="rel-ciclo" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="TODOS">Todos os Ciclos</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Categoria</label>
+                        <select id="rel-categoria" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                            <option value="TODOS">Todas</option>
+                            <option value="PNR_PADRAO">PNR Padrão</option>
+                            <option value="BLOCO_PADRAO">Bloco Padrão</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Categoria</label>
-                        <select id="rel-categoria" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="TODOS">PNR Padrão e Bloco Padrão</option>
-                            <option value="PNR_PADRAO">Apenas PNR Padrão</option>
-                            <option value="BLOCO_PADRAO">Apenas Bloco Padrão</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vila Naval</label>
-                        <select id="rel-vila" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="TODAS">Todas as Vilas Navais</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Vila Naval</label>
+                        <select id="rel-vila" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                            <option value="TODAS">Todas</option>
                             <option value="ESPADARTE">Espadarte</option>
                             <option value="ALBATROZ">Albatroz</option>
                             <option value="VELEIRO">Veleiro</option>
@@ -504,198 +502,307 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Filtro de Seleção</label>
-                        <select id="rel-filtro-status" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            <option value="VENCEDORES">Apenas Vencedores Premiados</option>
-                            <option value="CANDIDATOS">Todos os Candidatos (Top 5 / Fase 2)</option>
-                            <option value="TODOS">Todos os Inspecionados (Fase 1)</option>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Exibir</label>
+                        <select id="rel-filtro-status" onchange="gerarRelatorioHistorico()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                            <option value="VENCEDORES">Somente Vencedores</option>
+                            <option value="CANDIDATOS">Finalistas (Fase 2)</option>
+                            <option value="TODOS">Todas as Unidades</option>
                         </select>
                     </div>
                 </div>
+                <button onclick="window.print()" class="bg-blue-950 hover:bg-blue-900 text-white px-4 py-2 rounded-lg text-xs font-bold shadow">
+                    <i class="fa-solid fa-print mr-1"></i> Imprimir / PDF
+                </button>
             </div>
 
-            <div id="area-impressao-relatorio" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
-                <div class="text-center border-b-2 border-slate-800 pb-4 space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-widest text-slate-600">Marinha do Brasil</p>
-                    <p class="text-sm font-bold uppercase text-slate-900">Comando do 4º Distrito Naval</p>
-                    <h3 class="text-base font-extrabold uppercase text-blue-950 pt-1">Relatório Histórico — Prêmio PNR Padrão e Bloco Padrão</h3>
-                    <p class="text-xs text-slate-500" id="rel-subtitulo-documento">Referência: NORDINAVNORTE 02.4-01D</p>
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <div class="text-center border-b pb-4">
+                    <p class="text-xs font-bold uppercase text-slate-500">Marinha do Brasil • Comando do 4º Distrito Naval</p>
+                    <h2 class="text-base font-extrabold text-blue-950 mt-1">CONCURSO PRÊMIO PNR PADRÃO E BLOCO PADRÃO</h2>
+                    <p id="rel-subtitulo-documento" class="text-xs text-slate-600 mt-0.5"></p>
                 </div>
-
-                <div id="rel-conteudo-tabelas" class="space-y-6"></div>
-
-                <div class="pt-10 grid grid-cols-1 sm:grid-cols-2 gap-8 text-center text-xs text-slate-700">
-                    <div>
-                        <div class="border-t border-slate-400 w-64 mx-auto pt-1 font-semibold">Presidente da Comissão Julgadora</div>
-                        <p class="text-[11px] text-slate-500">Comando do 4º Distrito Naval</p>
-                    </div>
-                    <div>
-                        <div class="border-t border-slate-400 w-64 mx-auto pt-1 font-semibold">Chefe do Estado-Maior</div>
-                        <p class="text-[11px] text-slate-500">Comando do 4º Distrito Naval</p>
-                    </div>
-                </div>
+                <div id="rel-conteudo-tabelas" class="overflow-x-auto"></div>
             </div>
         </section>
+
     </main>
 
-    <!-- ========================================================================= -->
-    <!-- MODAL 1: FICHA DE AVALIAÇÃO FASE 1 (SLIDER 0 A 10 + CAIXA INTEIRA)        -->
-    <!-- ========================================================================= -->
-    <div id="modal-ficha-selecao" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 overflow-y-auto no-print">
-        <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl my-6 max-h-[92vh] overflow-y-auto space-y-4">
-            <div class="flex justify-between items-start border-b pb-3">
+    <!-- =========================================================================
+         MODAL 1: FICHA DE AVALIAÇÃO — COMISSÃO DE SELEÇÃO (ANEXOS AB / AC)
+    ========================================================================== -->
+    <div id="modal-ficha-selecao" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between shrink-0">
                 <div>
-                    <span id="ficha-sel-badge" class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">Anexo AB</span>
-                    <h3 class="text-lg font-bold text-blue-950 mt-1" id="ficha-sel-titulo">Avaliação do Imóvel</h3>
-                    <p class="text-xs text-slate-500">Deslize a barra ou digite uma nota inteira de 0 a 10 (ou marque N/A).</p>
+                    <span id="ficha-sel-badge" class="px-2 py-0.5 rounded bg-amber-500 text-blue-950 text-[10px] font-extrabold uppercase">Anexo</span>
+                    <h3 id="ficha-sel-titulo" class="font-bold text-base mt-1">Imóvel</h3>
                 </div>
-                <button onclick="fecharModal('modal-ficha-selecao')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                <button onclick="fecharModal('modal-ficha-selecao')" class="text-blue-200 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
 
-            <form id="form-ficha-selecao" class="space-y-3">
+            <form id="form-ficha-selecao" class="flex-1 overflow-y-auto p-5 space-y-4">
                 <input type="hidden" id="ficha-sel-participacao-id">
+
                 <div id="lista-itens-selecao" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden"></div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Observações da Inspeção (Opcional)</label>
-                    <textarea id="ficha-sel-obs" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Registre benfeitorias voluntárias ou ressalvas..."></textarea>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Observações da Vistoria (Opcional)</label>
+                    <textarea id="ficha-sel-obs" rows="2" placeholder="Registre observações relevantes sobre o estado de conservação..."
+                        class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs"></textarea>
                 </div>
 
-                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex items-center justify-between">
-                    <span class="text-sm font-bold text-blue-950">Média Final desta Ficha:</span>
+                <div class="bg-slate-100 p-3.5 rounded-xl flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">Média Calculada desta Ficha (0 a 10):</span>
                     <span id="ficha-sel-media-preview" class="text-xl font-extrabold text-blue-950">0.00</span>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="fecharModal('modal-ficha-selecao')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
-                    <button type="submit" id="btn-salvar-ficha-sel" class="px-5 py-2 text-sm font-semibold bg-blue-950 hover:bg-blue-900 text-white rounded-lg">Registrar Avaliação</button>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="fecharModal('modal-ficha-selecao')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-ficha-sel"
+                        class="px-5 py-2 rounded-lg bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold shadow">
+                        Registrar Avaliação
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- MODAL 2: FICHA DE AVALIAÇÃO FASE 2 (SLIDER 0 A 10 + CAIXA INTEIRA)        -->
-    <!-- ========================================================================= -->
-    <div id="modal-ficha-julgadora" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div class="flex justify-between items-start border-b pb-3">
+    <!-- =========================================================================
+         MODAL 2: FICHA DE VOTAÇÃO — COMISSÃO JULGADORA (ANEXO AD)
+    ========================================================================== -->
+    <div id="modal-ficha-julgadora" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between">
                 <div>
-                    <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">Anexo AD • Comissão Julgadora</span>
-                    <h3 class="text-lg font-bold text-blue-950 mt-1" id="ficha-julg-titulo">Votação Final</h3>
-                    <p class="text-xs text-slate-500">Deslize a barra ou digite uma nota inteira de 0 a 10.</p>
+                    <span class="px-2 py-0.5 rounded bg-amber-500 text-blue-950 text-[10px] font-extrabold uppercase">Anexo AD • Comissão Julgadora</span>
+                    <h3 id="ficha-julg-titulo" class="font-bold text-base mt-1">Imóvel</h3>
                 </div>
-                <button onclick="fecharModal('modal-ficha-julgadora')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                <button onclick="fecharModal('modal-ficha-julgadora')" class="text-blue-200 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
 
-            <form id="form-ficha-julgadora" class="space-y-4">
+            <form id="form-ficha-julgadora" class="p-5 space-y-5">
                 <input type="hidden" id="ficha-julg-participacao-id">
 
-                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                    <label class="block text-sm font-bold text-slate-800">1. Área Externa</label>
-                    <p class="text-xs text-slate-500">Grama, jardins, adereços, limpeza e apresentação externa.</p>
-                    <div class="flex items-center gap-3 pt-1">
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-xs font-bold text-slate-700">1. Conservação e Estética da Área Externa (0 a 10)</label>
+                    </div>
+                    <div class="flex items-center gap-3">
                         <input type="range" id="slider-julg-area-externa" min="0" max="10" step="1" value="8"
                             oninput="sincronizarJulgadora('area-externa', this.value)"
-                            class="flex-1 h-2.5 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-blue-950">
-                        <input type="number" id="julg-area-externa" step="1" min="0" max="10" value="8" required
+                            class="flex-1 h-2 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-blue-950">
+                        <input type="number" id="julg-area-externa" min="0" max="10" step="1" value="8" required
                             oninput="sincronizarJulgadora('area-externa', this.value)"
-                            class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-base font-bold text-center text-blue-950">
+                            class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-extrabold text-center text-blue-950">
                     </div>
                 </div>
 
-                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                    <label class="block text-sm font-bold text-slate-800">2. Estrutura</label>
-                    <p class="text-xs text-slate-500">Pintura, alvenaria, madeiras, telas e conservação estrutural.</p>
-                    <div class="flex items-center gap-3 pt-1">
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-xs font-bold text-slate-700">2. Conservação e Manutenção da Estrutura (0 a 10)</label>
+                    </div>
+                    <div class="flex items-center gap-3">
                         <input type="range" id="slider-julg-estrutura" min="0" max="10" step="1" value="8"
                             oninput="sincronizarJulgadora('estrutura', this.value)"
-                            class="flex-1 h-2.5 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-blue-950">
-                        <input type="number" id="julg-estrutura" step="1" min="0" max="10" value="8" required
+                            class="flex-1 h-2 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-blue-950">
+                        <input type="number" id="julg-estrutura" min="0" max="10" step="1" value="8" required
                             oninput="sincronizarJulgadora('estrutura', this.value)"
-                            class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-base font-bold text-center text-blue-950">
+                            class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-extrabold text-center text-blue-950">
                     </div>
                 </div>
 
-                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-center justify-between">
-                    <span class="text-sm font-bold text-amber-950">Média Final do Julgador:</span>
-                    <span id="ficha-julg-media-preview" class="text-xl font-extrabold text-amber-900">8.00</span>
+                <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-xl flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-950">Nota Média do Julgador:</span>
+                    <span id="ficha-julg-media-preview" class="text-xl font-extrabold text-blue-950">8.00</span>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="fecharModal('modal-ficha-julgadora')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
-                    <button type="submit" id="btn-salvar-ficha-julg" class="px-5 py-2 text-sm font-semibold bg-blue-950 hover:bg-blue-900 text-white rounded-lg">Confirmar Voto</button>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="fecharModal('modal-ficha-julgadora')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-ficha-julg"
+                        class="px-5 py-2 rounded-lg bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold shadow">
+                        Confirmar Voto
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- MODAL 3: GALERIA DE FOTOS (CÂMERA/ARQUIVO + MINIATURAS)                   -->
-    <!-- ========================================================================= -->
-    <div id="modal-fotos" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="text-lg font-bold text-blue-950" id="modal-fotos-titulo">Fotos do Imóvel / Bloco</h3>
-                <button onclick="fecharModal('modal-fotos')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+    <!-- =========================================================================
+         MODAL 3: GALERIA DE FOTOS DA UNIDADE
+    ========================================================================== -->
+    <div id="modal-fotos" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <h3 id="modal-fotos-titulo" class="font-bold text-base">Fotos do Imóvel</h3>
+                <button onclick="fecharModal('modal-fotos')" class="text-blue-200 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
 
-            <div id="box-upload-extra" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <span class="text-xs font-bold text-slate-700 uppercase"><i class="fa-solid fa-plus-circle text-blue-900 mr-1"></i> Adicionar Foto:</span>
-                <input type="file" id="extra-foto-camera" accept="image/*" capture="environment" class="hidden" onchange="enviarFotosExtrasDireto(this.files)">
-                <input type="file" id="extra-foto-arquivo" accept="image/*" multiple class="hidden" onchange="enviarFotosExtrasDireto(this.files)">
-
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="document.getElementById('extra-foto-camera').click()" id="btn-extra-camera"
-                        class="bg-blue-950 hover:bg-blue-900 text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-camera"></i> Abrir Câmera
-                    </button>
-                    <button type="button" onclick="document.getElementById('extra-foto-arquivo').click()" id="btn-extra-arquivo"
-                        class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-folder-open"></i> Enviar Arquivo
-                    </button>
+            <div class="p-5 overflow-y-auto space-y-4 flex-1">
+                <div id="box-upload-extra" class="hidden p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">Adicionar novas fotos:</span>
+                    <div class="flex gap-2">
+                        <label id="btn-extra-camera" class="cursor-pointer px-3 py-1.5 rounded-lg bg-blue-950 text-white text-xs font-semibold">
+                            <i class="fa-solid fa-camera mr-1"></i> Câmera
+                            <input type="file" id="extra-foto-camera" accept="image/*" capture="environment" multiple class="hidden" onchange="enviarFotosExtrasDireto(this.files)">
+                        </label>
+                        <label id="btn-extra-arquivo" class="cursor-pointer px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold">
+                            <i class="fa-solid fa-upload mr-1"></i> Arquivo
+                            <input type="file" id="extra-foto-arquivo" accept="image/*" multiple class="hidden" onchange="enviarFotosExtrasDireto(this.files)">
+                        </label>
+                    </div>
                 </div>
-            </div>
 
-            <div id="galeria-fotos-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+                <div id="galeria-fotos-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+            </div>
         </div>
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- MODAL 4: LIGHTBOX COM SETAS DE NAVEGAÇÃO ENTRE TODAS AS FOTOS             -->
-    <!-- ========================================================================= -->
-    <div id="modal-lightbox" class="hidden fixed inset-0 bg-black/95 z-[60] flex flex-col justify-between p-4 select-none no-print">
-        <div class="flex items-center justify-between text-white max-w-6xl w-full mx-auto">
+    <!-- =========================================================================
+         MODAL 4: LIGHTBOX (VISUALIZAÇÃO AMPLIADA COM SETAS)
+    ========================================================================== -->
+    <div id="modal-lightbox" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4">
+        <div class="w-full max-w-5xl flex items-center justify-between text-white mb-3">
             <div>
-                <h4 class="font-bold text-sm sm:text-base" id="lightbox-titulo">Visualização de Fotos</h4>
-                <p class="text-xs text-amber-400" id="lightbox-contador">Foto 1 de 1</p>
+                <h4 id="lightbox-titulo" class="font-bold text-sm">Foto</h4>
+                <p id="lightbox-contador" class="text-xs text-slate-300">Foto 1 de 1</p>
             </div>
-            <button onclick="fecharModal('modal-lightbox')" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xl">
+            <button onclick="fecharModal('modal-lightbox')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <div class="relative flex-1 flex items-center justify-center max-w-6xl w-full mx-auto my-2 overflow-hidden">
-            <button onclick="navegarLightbox(-1)" id="btn-lb-prev"
-                class="absolute left-2 sm:left-4 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-blue-950 border border-white/30 text-white flex items-center justify-center text-xl shadow-lg transition">
+        <div class="relative max-w-5xl w-full flex-1 flex items-center justify-center overflow-hidden">
+            <button id="btn-lb-prev" onclick="navegarLightbox(-1)"
+                class="absolute left-2 z-10 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-lg">
                 <i class="fa-solid fa-chevron-left"></i>
             </button>
 
-            <img id="lightbox-img" src="" alt="Foto ampliada" class="max-h-[78vh] max-w-full object-contain rounded-lg shadow-2xl">
+            <img id="lightbox-img" src="" class="max-h-[78vh] max-w-full object-contain rounded-lg shadow-2xl">
 
-            <button onclick="navegarLightbox(1)" id="btn-lb-next"
-                class="absolute right-2 sm:right-4 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-blue-950 border border-white/30 text-white flex items-center justify-center text-xl shadow-lg transition">
+            <button id="btn-lb-next" onclick="navegarLightbox(1)"
+                class="absolute right-2 z-10 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-lg">
                 <i class="fa-solid fa-chevron-right"></i>
             </button>
         </div>
+    </div>
 
-        <div class="text-center text-xs text-slate-400">
-            Use as setas na tela ou as setas do teclado (&larr; / &rarr;) para navegar • ESC para fechar
+    <!-- =========================================================================
+         MODAL 5: EDITAR USUÁRIO (ADMIN)
+    ========================================================================== -->
+    <div id="modal-editar-usuario" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-base"><i class="fa-solid fa-user-pen mr-2 text-amber-400"></i>Editar Dados do Usuário</h3>
+                    <p id="edit-usr-subtitulo" class="text-xs text-blue-200 mt-0.5"></p>
+                </div>
+                <button onclick="fecharModal('modal-editar-usuario')" class="text-blue-200 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-editar-usuario" class="p-5 space-y-4">
+                <input type="hidden" id="edit-usr-id">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">NIP (Somente leitura)</label>
+                        <input type="text" id="edit-usr-nip" disabled
+                            class="w-full border border-slate-200 bg-slate-100 text-slate-500 rounded-lg px-3 py-2 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">E-mail (Somente leitura)</label>
+                        <input type="text" id="edit-usr-email" disabled
+                            class="w-full border border-slate-200 bg-slate-100 text-slate-500 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Posto/Grad.</label>
+                        <input type="text" id="edit-usr-posto" required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome de Guerra</label>
+                        <input type="text" id="edit-usr-guerra" required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nome Completo</label>
+                    <input type="text" id="edit-usr-completo" required
+                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Perfil de Acesso</label>
+                        <select id="edit-usr-papel" onchange="atualizarOpcoesFuncaoEdicao()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="cadastramento">Cadastramento</option>
+                            <option value="comissao_selecao">Comissão de Seleção</option>
+                            <option value="comissao_julgadora">Membro Comissão Julgadora</option>
+                            <option value="presidente_julgadora">Presidente Comissão Julgadora</option>
+                            <option value="admin">Administrador do Sistema</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">OMR / Jurisdição</label>
+                        <select id="edit-usr-omr" onchange="atualizarOpcoesFuncaoEdicao()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="BNVC">BNVC</option>
+                            <option value="CIABA">CIABA</option>
+                            <option value="COM4DN">COM4DN</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função na Comissão</label>
+                    <select id="edit-usr-funcao" onchange="verificarFuncaoOutrosEdicao()"
+                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                    </select>
+                </div>
+
+                <div id="box-edit-usr-funcao-outros" class="hidden">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função</label>
+                    <input type="text" id="edit-usr-funcao-outros" placeholder="Digite a função na comissão..."
+                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="fecharModal('modal-editar-usuario')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-edicao-usuario"
+                        class="px-4 py-2 rounded-lg bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold shadow">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Salvar Alterações
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
-    <script src="js/config.js?v=5"></script>
-    <script src="js/auth.js?v=5"></script>
-    <script src="js/app.js?v=5"></script>
+    <!-- TOAST DE NOTIFICAÇÃO -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white no-print"></div>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>

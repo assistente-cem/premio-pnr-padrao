@@ -129,7 +129,6 @@ function isMembroVotanteSelecaoObrigatorio(u) {
     if (!u || !u.ativo) return false;
     if (u.perfil !== 'comissao_selecao') return false;
     const func = (u.funcao_comissao || '').trim();
-    // Exclui membros cadastrados com função "Outros"
     if (!func || /^Outros\b/i.test(func)) return false;
     return true;
 }
@@ -196,12 +195,10 @@ function configurarInterfacePorPerfil() {
     const btnPendencias = document.querySelector('[data-tab="tab-pendencias"]');
     const btnRelatorios = document.querySelector('[data-tab="tab-relatorios"]');
 
-    // Regra 1: Cadastro de imóveis apenas para Cadastramento e Prefeito
     if (podeCadastrarImoveis(usuarioAtual)) {
         btnCadastroImovel.classList.remove('hidden');
     }
 
-    // Regra 2: Relatórios e Pendências de Votação para Admin, Prefeito, Imediato e Comandante da OMR
     if (podeGerarRelatoriosEVerPendencias(usuarioAtual)) {
         btnPendencias.classList.remove('hidden');
         btnRelatorios.classList.remove('hidden');
@@ -395,7 +392,7 @@ async function carregarDadosDoCiclo() {
 }
 
 // ==============================================================================
-// 3. GESTÃO E LISTAGEM DE USUÁRIOS (COM PERFIL CADASTRAMENTO E FUNÇÃO)
+// 3. GESTÃO, LISTAGEM E EDIÇÃO DE USUÁRIOS
 // ==============================================================================
 function atualizarOpcoesFuncaoComissao() {
     const papel = document.getElementById('usr-papel')?.value;
@@ -580,6 +577,10 @@ function renderizarTabelaUsuarios() {
                 </span>
             </td>
             <td class="p-3 text-right space-x-1 whitespace-nowrap">
+                <button onclick="abrirModalEditarUsuario('${u.id}')" title="Editar dados do usuário"
+                    class="px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold border border-blue-200">
+                    <i class="fa-solid fa-pen-to-square"></i> Editar
+                </button>
                 <button onclick="enviarResetSenhaUsuario('${u.nip}')" title="Enviar link de nova senha por e-mail"
                     class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
                     <i class="fa-solid fa-key"></i>
@@ -594,6 +595,128 @@ function renderizarTabelaUsuarios() {
         </tr>
     `).join('');
 }
+
+function atualizarOpcoesFuncaoEdicao() {
+    const papel = document.getElementById('edit-usr-papel').value;
+    const omrSelect = document.getElementById('edit-usr-omr');
+    const funcaoSelect = document.getElementById('edit-usr-funcao');
+
+    if ((papel === 'comissao_selecao' || papel === 'cadastramento') && omrSelect.value === 'COM4DN') {
+        omrSelect.value = 'BNVC';
+    }
+
+    let listaOpcoes = [];
+    if (papel === 'cadastramento') {
+        listaOpcoes = FUNCOES_COMISSAO.CADASTRAMENTO;
+    } else if (papel === 'comissao_selecao') {
+        listaOpcoes = omrSelect.value === 'CIABA'
+            ? FUNCOES_COMISSAO.SELECAO_CIABA
+            : FUNCOES_COMISSAO.SELECAO_BNVC;
+    } else if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora') {
+        listaOpcoes = FUNCOES_COMISSAO.JULGADORA;
+    } else {
+        listaOpcoes = FUNCOES_COMISSAO.ADMIN;
+    }
+
+    funcaoSelect.innerHTML = '';
+    listaOpcoes.forEach(item => funcaoSelect.add(new Option(item, item)));
+    verificarFuncaoOutrosEdicao();
+}
+
+function verificarFuncaoOutrosEdicao() {
+    const funcaoSelect = document.getElementById('edit-usr-funcao');
+    const boxOutros = document.getElementById('box-edit-usr-funcao-outros');
+    const inpOutros = document.getElementById('edit-usr-funcao-outros');
+
+    if (funcaoSelect.value === 'Outros') {
+        boxOutros.classList.remove('hidden');
+        inpOutros.required = true;
+    } else {
+        boxOutros.classList.add('hidden');
+        inpOutros.required = false;
+    }
+}
+
+function abrirModalEditarUsuario(userId) {
+    const u = perfisLista.find(item => item.id === userId);
+    if (!u) return;
+
+    document.getElementById('edit-usr-id').value = u.id;
+    document.getElementById('edit-usr-subtitulo').textContent = `${u.posto_graduacao} ${u.nome_guerra} • NIP ${u.nip}`;
+    document.getElementById('edit-usr-nip').value = u.nip;
+    document.getElementById('edit-usr-email').value = u.email;
+    document.getElementById('edit-usr-posto').value = u.posto_graduacao;
+    document.getElementById('edit-usr-guerra').value = u.nome_guerra;
+    document.getElementById('edit-usr-completo').value = u.nome_completo;
+    document.getElementById('edit-usr-papel').value = u.perfil;
+    document.getElementById('edit-usr-omr').value = u.omr;
+
+    atualizarOpcoesFuncaoEdicao();
+
+    const funcaoAtual = (u.funcao_comissao || '').trim();
+    const funcaoSelect = document.getElementById('edit-usr-funcao');
+    const opcoesDisponiveis = Array.from(funcaoSelect.options).map(o => o.value);
+
+    if (funcaoAtual.startsWith('Outros:')) {
+        funcaoSelect.value = 'Outros';
+        verificarFuncaoOutrosEdicao();
+        document.getElementById('edit-usr-funcao-outros').value = funcaoAtual.replace(/^Outros:\s*/i, '');
+    } else if (opcoesDisponiveis.includes(funcaoAtual)) {
+        funcaoSelect.value = funcaoAtual;
+        verificarFuncaoOutrosEdicao();
+    } else if (funcaoAtual) {
+        funcaoSelect.value = 'Outros';
+        verificarFuncaoOutrosEdicao();
+        document.getElementById('edit-usr-funcao-outros').value = funcaoAtual;
+    }
+
+    document.getElementById('modal-editar-usuario').classList.remove('hidden');
+}
+
+document.getElementById('form-editar-usuario').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-salvar-edicao-usuario');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
+
+    try {
+        const id = document.getElementById('edit-usr-id').value;
+        const posto_graduacao = document.getElementById('edit-usr-posto').value.trim();
+        const nome_guerra = document.getElementById('edit-usr-guerra').value.trim().toUpperCase();
+        const nome_completo = document.getElementById('edit-usr-completo').value.trim();
+        const perfil = document.getElementById('edit-usr-papel').value;
+        const omr = document.getElementById('edit-usr-omr').value;
+
+        const funcaoSelecionada = document.getElementById('edit-usr-funcao').value;
+        const funcao_comissao = funcaoSelecionada === 'Outros'
+            ? `Outros: ${document.getElementById('edit-usr-funcao-outros').value.trim()}`
+            : funcaoSelecionada;
+
+        const { error } = await supabaseClient
+            .from('perfis')
+            .update({
+                posto_graduacao,
+                nome_guerra,
+                nome_completo,
+                perfil,
+                omr,
+                funcao_comissao
+            })
+            .eq('id', id);
+
+        if (error) throw error;
+
+        mostrarToast(`Dados de ${posto_graduacao} ${nome_guerra} atualizados!`);
+        fecharModal('modal-editar-usuario');
+        await carregarPerfisSistema();
+        renderizarDashboardAdmin();
+    } catch (err) {
+        mostrarToast(err.message || 'Erro ao atualizar dados do usuário.', 'erro');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i> Salvar Alterações';
+    }
+});
 
 async function alternarStatusUsuario(userId, novoStatus) {
     const { error } = await supabaseClient.from('perfis').update({ ativo: novoStatus }).eq('id', userId);
