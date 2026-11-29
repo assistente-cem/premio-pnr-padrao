@@ -55,10 +55,10 @@ const FUNCOES_COMISSAO = {
         'Comandante do 4º Distrito Naval',
         'Chefe do Estado-Maior do Com4ºDN',
         'Subchefe do Estado-Maior do Com4ºDN',
-        'Comandante da OMR do PNR Candidato (BNVC)',
-        'Imediato da OMR do PNR Candidato (BNVC)',
-        'Comandante da OMR do PNR Candidato (CIABA)',
-        'Imediato da OMR do PNR Candidato (CIABA)',
+        'Comandante da BNVC',
+        'Imediato da BNVC',
+        'Comandante do CIABA',
+        'Imediato do CIABA',
         'Outros'
     ],
     ADMIN: [
@@ -111,7 +111,8 @@ function isUsuarioPrefeito(u = usuarioAtual) {
 
 function isUsuarioComandanteOuImediatoOMR(u = usuarioAtual) {
     if (!u) return false;
-    return /^(Comandante da OMR|Imediato da OMR)/i.test((u.funcao_comissao || '').trim());
+    const func = (u.funcao_comissao || '').trim();
+    return /^(Comandante da BNVC|Imediato da BNVC|Comandante do CIABA|Imediato do CIABA|Comandante da OMR|Imediato da OMR)/i.test(func);
 }
 
 function podeCadastrarImoveis(u = usuarioAtual) {
@@ -214,7 +215,6 @@ function configurarInterfacePorPerfil() {
         btnResultados.classList.remove('hidden');
         ativarAba('tab-admin');
     } else if (p === 'cadastramento') {
-        // Perfil exclusivo de cadastramento: só vê a tela de cadastro de imóveis
         ativarAba('tab-cadastro-imovel');
     } else if (p === 'comissao_selecao') {
         btnSelecao.classList.remove('hidden');
@@ -339,7 +339,6 @@ async function selecionarCiclo(cicloId) {
 }
 
 async function carregarDadosDoCiclo() {
-    // Carrega sempre a lista de perfis para o cálculo de quórum automático e painel de pendências
     await carregarPerfisSistema();
 
     const { data: allRes } = await supabaseClient
@@ -1170,7 +1169,6 @@ document.getElementById('form-ficha-selecao').addEventListener('submit', async (
         fecharModal('modal-ficha-selecao');
         await carregarDadosDoCiclo();
 
-        // Verifica se todos os membros obrigatórios da Comissão de Seleção (exceto Outros) já votaram
         await verificarConclusaoAutomaticaSelecao();
     } catch (err) {
         mostrarToast(err.message || 'Erro ao salvar avaliação.', 'erro');
@@ -1192,7 +1190,6 @@ async function verificarConclusaoAutomaticaSelecao() {
     const membrosObrigatorios = perfisLista.filter(isMembroVotanteSelecaoObrigatorio);
     if (membrosObrigatorios.length === 0) return;
 
-    // Verifica se cada membro obrigatório (exceto Outros) avaliou todos os imóveis elegíveis da sua OMR
     let algumVotoPendente = false;
     let totalAvaliacoesEsperadas = 0;
 
@@ -1448,7 +1445,6 @@ function renderizarPainelPendenciasVotacao() {
     const membrosSel = perfisLista.filter(isMembroVotanteSelecaoObrigatorio);
     const membrosJulg = perfisLista.filter(isMembroVotanteJulgadoraObrigatorio);
 
-    // 1. Pendências Comissão de Seleção
     const cardsSel = membrosSel.map(m => {
         const alvo = elegiveis.filter(p => p.omr === m.omr);
         const pendentes = alvo.filter(u => !avaliacoesSelecaoCiclo.some(a => a.avaliador_id === m.id && a.participacao_id === u.participacao_id));
@@ -1474,7 +1470,6 @@ function renderizarPainelPendenciasVotacao() {
         </div>`;
     }).join('');
 
-    // 2. Pendências Comissão Julgadora
     const cardsJulg = membrosJulg.map(m => {
         const pendentes = finalistas.filter(u => !avaliacoesJulgadoraCiclo.some(a => a.julgador_id === m.id && a.participacao_id === u.participacao_id));
         const concluidos = finalistas.length - pendentes.length;
