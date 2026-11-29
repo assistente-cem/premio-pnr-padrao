@@ -48,8 +48,8 @@
                         <p id="user-nome-guerra" class="text-xs font-extrabold text-white leading-tight">Militar</p>
                         <p id="user-perfil-badge" class="text-[11px] text-blue-200 leading-tight">Perfil</p>
                     </div>
-                    <button onclick="AuthService.sair()" title="Sair do Sistema"
-                        class="w-9 h-9 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center text-xs shadow transition">
+                    <button type="button" id="btn-sair-sistema" onclick="realizarLogoutSistema()" title="Sair do Sistema"
+                        class="w-9 h-9 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center text-xs shadow transition cursor-pointer">
                         <i class="fa-solid fa-right-from-bracket"></i>
                     </button>
                 </div>
@@ -186,13 +186,16 @@
                 <form id="form-criar-usuario-direto" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">NIP (99.9999.99)</label>
-                        <input type="text" id="usr-nip" required placeholder="00.0000.00"
+                        <input type="text" id="usr-nip" required maxlength="10" inputmode="numeric"
+                            pattern="\d{2}\.\d{4}\.\d{2}" placeholder="99.9999.99"
+                            oninput="aplicarMascaraNIP(this)"
                             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">E-mail Institucional / Pessoal</label>
                         <input type="email" id="usr-email" required placeholder="nome@marinha.mil.br"
-                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '')"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm lowercase">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Senha Inicial</label>

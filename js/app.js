@@ -86,6 +86,34 @@ let lightboxFotos = [];
 let lightboxIndiceAtual = 0;
 
 // ==============================================================================
+// LOGOUT E FORMATAÇÃO DE CAMPOS (NIP E E-MAIL)
+// ==============================================================================
+async function realizarLogoutSistema() {
+    try {
+        if (typeof supabaseClient !== 'undefined' && supabaseClient?.auth) {
+            await supabaseClient.auth.signOut();
+        }
+    } catch (err) {
+        console.error('Erro ao encerrar sessão:', err);
+    } finally {
+        localStorage.clear();
+        sessionStorage.clear();
+        window.location.replace('index.html');
+    }
+}
+
+function aplicarMascaraNIP(input) {
+    let digitos = input.value.replace(/\D/g, '').slice(0, 8);
+    if (digitos.length > 6) {
+        input.value = `${digitos.slice(0, 2)}.${digitos.slice(2, 6)}.${digitos.slice(6)}`;
+    } else if (digitos.length > 2) {
+        input.value = `${digitos.slice(0, 2)}.${digitos.slice(2)}`;
+    } else {
+        input.value = digitos;
+    }
+}
+
+// ==============================================================================
 // HELPERS DE PERMISSÕES E REGRAS DE NEGÓCIO
 // ==============================================================================
 function normalizarRegistroUnidade(r) {
@@ -468,7 +496,7 @@ document.getElementById('form-criar-usuario-direto').addEventListener('submit', 
             ? `Outros: ${document.getElementById('usr-funcao-outros').value.trim()}`
             : funcaoSelecionada;
 
-        if (!validarFormatoNIP(nip)) {
+        if (!/^\d{2}\.\d{4}\.\d{2}$/.test(nip)) {
             throw new Error('NIP inválido. Use o formato 99.9999.99.');
         }
 
