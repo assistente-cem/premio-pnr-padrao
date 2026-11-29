@@ -72,7 +72,7 @@
                         <i class="fa-solid fa-users mr-1"></i> Usuários
                     </button>
                     <button data-tab="tab-selecao" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
-                        <i class="fa-solid fa-clipboard-check mr-1"></i> Inspeção (Seleção)
+                        <i class="fa-solid fa-clipboard-check mr-1"></i> Avaliação (Seleção)
                     </button>
                     <button data-tab="tab-cadastro-imovel" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
                         <i class="fa-solid fa-house-medical mr-1"></i> Cadastrar Imóvel
@@ -82,6 +82,9 @@
                     </button>
                     <button data-tab="tab-resultados" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
                         <i class="fa-solid fa-trophy mr-1"></i> Apuração
+                    </button>
+                    <button data-tab="tab-pendencias" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
+                        <i class="fa-solid fa-user-clock mr-1"></i> Pendências de Voto
                     </button>
                     <button data-tab="tab-relatorios" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:bg-blue-800">
                         <i class="fa-solid fa-file-lines mr-1"></i> Relatórios & Atas
@@ -178,7 +181,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                     <div>
                         <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-users-gear mr-2 text-amber-500"></i>Usuários Cadastrados no Sistema</h2>
-                        <p class="text-xs text-slate-500">Cadastre novos membros das comissões e consulte todos os usuários ativos e inativos.</p>
+                        <p class="text-xs text-slate-500">Cadastre novos membros das comissões ou operadores de cadastramento e consulte todos os usuários.</p>
                     </div>
                     <span id="contador-usuarios-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-950">0 usuários</span>
                 </div>
@@ -211,8 +214,9 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Perfil de Acesso</label>
-                        <select id="usr-papel" required onchange="ajustarOMRPorPerfil()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                            <option value="comissao_selecao">Comissão de Avaliação (Seleção)</option>
+                        <select id="usr-papel" required onchange="atualizarOpcoesFuncaoComissao()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                            <option value="cadastramento">Cadastramento (Apenas Cadastro de Imóveis)</option>
+                            <option value="comissao_selecao">Comissão de Seleção</option>
                             <option value="comissao_julgadora">Comissão Julgadora</option>
                             <option value="presidente_julgadora">Presidente Comissão Julgadora</option>
                             <option value="admin">Administrador</option>
@@ -220,11 +224,19 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">OMR</label>
-                        <select id="usr-omr" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        <select id="usr-omr" required onchange="atualizarOpcoesFuncaoComissao()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
                             <option value="BNVC">BNVC (Espadarte/Albatroz/Veleiro/UMI)</option>
                             <option value="CIABA">CIABA</option>
-                            <option value="COM4DN">Com4ºDN (Julgadora / Admin)</option>
+                            <option value="COM4DN">Com4ºDN</option>
                         </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Tipo de Membro / Função na Comissão</label>
+                        <select id="usr-funcao" required onchange="verificarFuncaoOutros()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"></select>
+                    </div>
+                    <div id="box-usr-funcao-outros" class="hidden sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Especifique a Função (Outros)</label>
+                        <input type="text" id="usr-funcao-outros" placeholder="Ex: Secretário da Comissão, Suplente..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
                     </div>
                     <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
                         <button type="submit" id="btn-criar-usuario" class="bg-blue-950 hover:bg-blue-900 text-white font-semibold px-5 py-2.5 rounded-lg text-xs flex items-center gap-2 shadow">
@@ -235,12 +247,13 @@
 
                 <!-- Filtro de Busca na Lista de Usuários -->
                 <div class="flex flex-wrap gap-3 items-center pt-2">
-                    <input type="text" id="busca-usuarios" oninput="renderizarTabelaUsuarios()" placeholder="Buscar por NIP, Nome de Guerra, Nome Completo ou E-mail..."
+                    <input type="text" id="busca-usuarios" oninput="renderizarTabelaUsuarios()" placeholder="Buscar por NIP, Nome, OMR ou Função na Comissão..."
                         class="flex-1 min-w-[240px] border border-slate-300 rounded-lg px-3.5 py-2 text-sm outline-none focus:border-blue-900">
                     <select id="filtro-perfil-usuarios" onchange="renderizarTabelaUsuarios()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
                         <option value="TODOS">Todos os Perfis</option>
                         <option value="admin">Administradores</option>
-                        <option value="comissao_selecao">Comissão de Avaliação</option>
+                        <option value="cadastramento">Cadastramento</option>
+                        <option value="comissao_selecao">Comissão de Seleção</option>
                         <option value="comissao_julgadora">Comissão Julgadora</option>
                         <option value="presidente_julgadora">Presidente Julgadora</option>
                     </select>
@@ -254,8 +267,8 @@
                                 <th class="p-3">NIP</th>
                                 <th class="p-3">Posto / Nome de Guerra</th>
                                 <th class="p-3">Nome Completo</th>
-                                <th class="p-3">E-mail</th>
                                 <th class="p-3">Perfil / OMR</th>
+                                <th class="p-3">Função na Comissão</th>
                                 <th class="p-3 text-center">Status</th>
                                 <th class="p-3 text-right">Ações</th>
                             </tr>
@@ -267,10 +280,9 @@
         </section>
 
         <!-- ===================================================================== -->
-        <!-- ABA 3: COMISSÃO DE AVALIAÇÃO — INSPEÇÃO (PRIORIZADA)                  -->
+        <!-- ABA 3: COMISSÃO DE SELEÇÃO — AVALIAÇÃO DOS IMÓVEIS                    -->
         <!-- ===================================================================== -->
         <section id="tab-selecao" class="tab-content hidden space-y-4">
-            <!-- Barra Compacta de Progresso e Filtros -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
@@ -301,18 +313,17 @@
                 </div>
             </div>
 
-            <!-- Grid Direto dos Imóveis -->
             <div id="grid-selecao" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </section>
 
         <!-- ===================================================================== -->
-        <!-- ABA 4: CADASTRAR IMÓVEL / BLOCO (ABA DEDICADA)                        -->
+        <!-- ABA 4: CADASTRAR IMÓVEL / BLOCO (EXCLUSIVO PREFEITO E CADASTRAMENTO)  -->
         <!-- ===================================================================== -->
-        <section id="tab-cadastro-imovel" class="tab-content hidden space-y-5">
+        <section id="tab-cadastro-imovel" class="tab-content hidden space-y-6">
             <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
                 <div class="border-b pb-3">
                     <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-house-medical mr-2 text-amber-500"></i>Cadastrar Novo Imóvel / Bloco no Ciclo</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Após o cadastro, a unidade ficará imediatamente disponível na aba <strong>Inspeção (Seleção)</strong> para todos os membros da comissão.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Acesso exclusivo aos perfis de <strong>Cadastramento</strong> e <strong>Prefeito</strong>. As unidades cadastradas ficam imediatamente visíveis para avaliação.</p>
                 </div>
 
                 <div id="aviso-fase-cadastro" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-xl text-xs font-semibold">
@@ -350,7 +361,6 @@
                         </div>
                     </div>
 
-                    <!-- Seleção de Fotos: Câmera ou Galeria -->
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
                         <label class="block text-xs font-bold text-slate-700 uppercase">Fotos do Imóvel / Bloco</label>
                         <input type="file" id="cad-foto-camera" accept="image/*" capture="environment" class="hidden" onchange="adicionarArquivosFilaCadastro(this.files)">
@@ -370,14 +380,17 @@
                     </div>
 
                     <div class="flex justify-end gap-3 pt-3 border-t">
-                        <button type="button" onclick="ativarAba('tab-selecao')" class="px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg font-medium">
-                            Voltar para Inspeção
-                        </button>
                         <button type="submit" id="btn-salvar-imovel" class="px-6 py-2.5 text-sm font-bold bg-blue-950 hover:bg-blue-900 text-white rounded-lg shadow">
                             <i class="fa-solid fa-check mr-1"></i> Salvar Cadastro
                         </button>
                     </div>
                 </form>
+            </div>
+
+            <!-- Lista de unidades já cadastradas no ciclo para conferência -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                <h3 class="text-base font-bold text-blue-950"><i class="fa-solid fa-list-check mr-2 text-amber-500"></i>Unidades Cadastradas neste Ciclo</h3>
+                <div id="lista-unidades-cadastradas-resumo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
             </div>
         </section>
 
@@ -436,7 +449,21 @@
         </section>
 
         <!-- ===================================================================== -->
-        <!-- ABA 7: RELATÓRIOS HISTÓRICOS & ATAS OFICIAIS (CANDIDATOS/VENCEDORES)  -->
+        <!-- ABA 7: PENDÊNCIAS DE VOTAÇÃO (ADMIN, PREFEITO, IMEDIATO E COMANDANTE) -->
+        <!-- ===================================================================== -->
+        <section id="tab-pendencias" class="tab-content hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+                <div class="border-b pb-3">
+                    <h2 class="text-lg font-bold text-blue-950"><i class="fa-solid fa-user-clock mr-2 text-amber-500"></i>Acompanhamento de Votação — Membros Pendentes</h2>
+                    <p class="text-xs text-slate-500">Verificação nominal dos membros das Comissões de Seleção e Julgadora que ainda não registraram voto. (Membros com função <strong>Outros</strong> e perfil <strong>Cadastramento</strong> não são exigidos para fechamento automático).</p>
+                </div>
+
+                <div id="container-pendencias-votacao" class="space-y-6"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ABA 8: RELATÓRIOS HISTÓRICOS & ATAS OFICIAIS (CANDIDATOS/VENCEDORES)  -->
         <!-- ===================================================================== -->
         <section id="tab-relatorios" class="tab-content hidden space-y-6">
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4 no-print">
@@ -667,8 +694,8 @@
         </div>
     </div>
 
-    <script src="js/config.js?v=3"></script>
-    <script src="js/auth.js?v=3"></script>
-    <script src="js/app.js?v=3"></script>
+    <script src="js/config.js?v=5"></script>
+    <script src="js/auth.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 </body>
 </html>
