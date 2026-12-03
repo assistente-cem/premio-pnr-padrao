@@ -422,6 +422,13 @@ async function carregarDadosDoCiclo() {
 // ==============================================================================
 // 3. GESTÃO, LISTAGEM E EDIÇÃO DE USUÁRIOS
 // ==============================================================================
+function abrirModalNovoUsuario() {
+    const form = document.getElementById('form-criar-usuario-direto');
+    if (form) form.reset();
+    atualizarOpcoesFuncaoComissao();
+    document.getElementById('modal-novo-usuario').classList.remove('hidden');
+}
+
 function atualizarOpcoesFuncaoComissao() {
     const papel = document.getElementById('usr-papel')?.value;
     const omrSelect = document.getElementById('usr-omr');
@@ -532,13 +539,14 @@ document.getElementById('form-criar-usuario-direto').addEventListener('submit', 
         mostrarToast(`Usuário ${posto_graduacao} ${nome_guerra} cadastrado (${funcao_comissao})!`);
         document.getElementById('form-criar-usuario-direto').reset();
         atualizarOpcoesFuncaoComissao();
+        fecharModal('modal-novo-usuario');
         await carregarPerfisSistema();
         renderizarDashboardAdmin();
     } catch (err) {
         mostrarToast(err.message || 'Erro ao criar usuário.', 'erro');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Cadastrar Novo Usuário';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Salvar Cadastro';
     }
 });
 
