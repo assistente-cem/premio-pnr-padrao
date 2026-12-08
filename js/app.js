@@ -1,5 +1,5 @@
 // ==============================================================================
-// LÓGICA PRINCIPAL DO SISTEMA: PRÊMIO PNR PADRÃO E BLOCO PADRÃO (Com4ºDN)
+// LÓGICA PRINCIPAL DO SISTEMA: PRÊMIO PNR PADRÃO E BLOCO PADRÃO (Com4ºDN) 
 // ==============================================================================
 
 const ITENS_ANEXO_AB_PNR = [
