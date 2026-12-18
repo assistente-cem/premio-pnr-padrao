@@ -2139,7 +2139,7 @@ function gerarRelatorioHistorico() {
 }
 
 // ==============================================================================
-// 12. CONTROLES DE CICLO, BACKUP E IMPEDIMENTOS (ADMIN)
+// 12. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
 // ==============================================================================
 document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2166,18 +2166,11 @@ function renderizarPainelAdmin() {
     const tbodyImp = document.getElementById('tbody-impedimentos');
     const painelQuorum = document.getElementById('painel-quorum-comissoes');
 
-    const btnBackupHtml = `
-        <a href="backup.html"
-            class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-3 py-2 rounded-lg text-xs inline-flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-database text-amber-400"></i> Backup e Restauração
-        </a>
-    `;
-
     if (!cicloAtivo) {
         if (txtFase) {
             txtFase.innerHTML = '<span class="text-amber-700 font-semibold"><i class="fa-solid fa-circle-info mr-1"></i> Não existe nenhum ciclo ativo no momento.</span> Crie um novo ciclo ao lado para iniciar o período de cadastramento e votação.';
         }
-        if (btnsFase) btnsFase.innerHTML = btnBackupHtml;
+        if (btnsFase) btnsFase.innerHTML = '';
         if (painelQuorum) {
             painelQuorum.innerHTML = '<p class="text-xs text-slate-500 italic">O quórum das comissões será exibido automaticamente assim que um ciclo for criado.</p>';
         }
@@ -2190,20 +2183,18 @@ function renderizarPainelAdmin() {
     if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO') {
         txtFase.textContent = 'Fase 1 em andamento: Liberação automática para a Julgadora quando todos os membros obrigatórios votarem.';
         btnsFase.innerHTML = `
-            ${btnBackupHtml}
             <button onclick="encerrarFase1EClassificarTop5()" class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-4 py-2 rounded-lg text-xs shadow">
                 <i class="fa-solid fa-forward-step mr-1"></i> Forçar Encerramento da Fase 1 e Classificar Top 5
             </button>`;
     } else if (cicloAtivo.fase_atual === 'JULGAMENTO') {
         txtFase.textContent = 'Fase 2 em andamento: Comissão Julgadora votando nos Top 5 de cada vila.';
         btnsFase.innerHTML = `
-            ${btnBackupHtml}
             <button onclick="alterarFaseCiclo('CADASTRO_E_SELECAO')" class="bg-slate-600 hover:bg-slate-700 text-white font-semibold px-3 py-2 rounded-lg text-xs">
                 Reabrir Fase 1
             </button>`;
     } else {
         txtFase.textContent = 'Ciclo Encerrado e Homologado.';
-        btnsFase.innerHTML = btnBackupHtml;
+        btnsFase.innerHTML = '';
     }
 
     tbodyImp.innerHTML = participacoesCache.map(p => `
