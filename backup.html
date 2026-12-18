@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backup e Restauração • Prêmio PNR Padrão (Com4ºDN)</title>
+    <link rel="icon" type="image/png" href="icone-pnr.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- CABEÇALHO -->
+    <header class="bg-blue-950 text-white shadow-lg">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-blue-950 flex items-center justify-center text-lg font-bold shadow">
+                    <i class="fa-solid fa-database"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold leading-tight">
+                        Backup e Restauração • Prêmio PNR Padrão
+                    </h1>
+                    <p class="text-xs text-blue-200">Comando do 4º Distrito Naval • Exportação JSON/SQL e Restore</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span id="admin-identificacao" class="text-xs font-semibold text-blue-200">Verificando acesso...</span>
+                <a href="app.html" class="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 border border-blue-700 text-xs font-bold text-white transition">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Voltar ao Sistema
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+        <!-- Alerta de Segurança -->
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-3">
+            <i class="fa-solid fa-shield-halved text-amber-600 text-base mt-0.5"></i>
+            <div>
+                <p class="font-bold">Acesso Restrito ao Administrador do Sistema</p>
+                <p class="mt-0.5 text-amber-900">
+                    Utilize esta tela para exportar cópias de segurança (`.JSON` e `.SQL`) ou restaurar um arquivo `.JSON` gerado anteriormente. A restauração via navegador mantém a estrutura do banco e as políticas RLS intactas.
+                </p>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             SEÇÃO 1: BACKUP (EXPORTAÇÃO)
+        ====================================================================== -->
+        <section class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-blue-950">
+                        <i class="fa-solid fa-cloud-arrow-down text-amber-500 mr-1.5"></i> 1. Gerar Cópia de Segurança (Backup)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Coleta todas as tabelas em lotes de 1.000 registros para evitar truncamento.</p>
+                </div>
+
+                <button type="button" id="btn-executar-backup" onclick="executarBackupCompleto()"
+                    class="bg-blue-950 hover:bg-blue-900 text-white font-bold px-5 py-3 rounded-xl text-xs shadow flex items-center gap-2 transition cursor-pointer">
+                    <i class="fa-solid fa-download text-amber-400"></i>
+                    Iniciar Extração do Banco
+                </button>
+            </div>
+
+            <!-- Barra de Progresso Backup -->
+            <div id="box-progresso" class="hidden space-y-2">
+                <div class="flex justify-between text-xs font-bold">
+                    <span id="status-texto" class="text-blue-950">Preparando conexão...</span>
+                    <span id="status-percentual" class="text-slate-600">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="barra-progresso" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Resumo das Tabelas Extraídas -->
+            <div id="grid-resumo-tabelas" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+            <!-- Botões de Download -->
+            <div id="box-downloads" class="hidden pt-4 border-t flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
+                <div>
+                    <p class="text-xs font-extrabold text-emerald-950"><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Backup pronto para download!</p>
+                    <p id="resumo-arquivo-final" class="text-[11px] text-emerald-800 mt-0.5"></p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="baixarArquivoJSON()"
+                        class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-code"></i> Baixar Backup (.JSON)
+                    </button>
+                    <button type="button" onclick="baixarArquivoSQL()"
+                        class="bg-blue-950 hover:bg-blue-900 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-database"></i> Baixar Script (.SQL)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SEÇÃO 2: RESTAURAÇÃO (IMPORTAÇÃO DE .JSON)
+        ====================================================================== -->
+        <section class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div class="border-b pb-4">
+                <h2 class="text-base font-extrabold text-blue-950">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-600 mr-1.5"></i> 2. Restaurar Backup (.JSON)
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Selecione um arquivo <code class="font-mono bg-slate-100 px-1 rounded">.json</code> gerado por esta ferramenta para restaurar os dados no banco.
+                </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <label class="flex-1 cursor-pointer p-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-900 bg-slate-50 flex items-center justify-center gap-3 transition">
+                    <i class="fa-solid fa-file-arrow-up text-2xl text-blue-950"></i>
+                    <div class="text-left">
+                        <p id="nome-arquivo-restore" class="text-xs font-bold text-slate-700">Clique para selecionar o arquivo de backup (.JSON)</p>
+                        <p class="text-[11px] text-slate-500">Formato aceito: backup_premio_pnr_*.json</p>
+                    </div>
+                    <input type="file" id="input-arquivo-restore" accept=".json,application/json" class="hidden" onchange="carregarArquivoParaRestore(this.files[0])">
+                </label>
+            </div>
+
+            <!-- Pré-visualização do arquivo carregado -->
+            <div id="box-preview-restore" class="hidden space-y-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-extrabold text-blue-950">Pré-visualização do Backup Carregado</p>
+                        <p id="meta-arquivo-restore" class="text-[11px] text-slate-600"></p>
+                    </div>
+                </div>
+
+                <div id="grid-preview-restore" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+                <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
+                    <label class="flex items-start gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="chk-limpar-antes" class="mt-0.5 accent-red-600">
+                        <span class="text-xs text-amber-950">
+                            <strong>Limpar dados de movimentação antes de restaurar</strong> (apaga ciclos, imóveis, participações, avaliações e fotos atuais antes de importar; <u>os perfis de usuários são preservados</u> para não derrubar seu acesso).
+                        </span>
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t">
+                    <button type="button" onclick="cancelarPreviewRestore()"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="button" id="btn-executar-restore" onclick="executarRestauracao()"
+                        class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-rotate"></i>
+                        Restaurar Dados no Banco
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Progresso Restore -->
+            <div id="box-progresso-restore" class="hidden space-y-2">
+                <div class="flex justify-between text-xs font-bold">
+                    <span id="status-texto-restore" class="text-emerald-900">Iniciando restauração...</span>
+                    <span id="status-percentual-restore" class="text-slate-600">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="barra-progresso-restore" class="h-full bg-blue-950 transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Log de Execução -->
+        <div class="bg-slate-900 text-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
+            <div class="flex items-center justify-between text-xs border-b border-slate-700 pb-2">
+                <span class="font-bold text-amber-400"><i class="fa-solid fa-terminal mr-1.5"></i>Log da Operação</span>
+                <span id="timestamp-log" class="text-slate-400 font-mono text-[11px]"></span>
+            </div>
+            <pre id="console-log" class="text-xs font-mono text-emerald-300 max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed">Aguardando comando do Administrador...</pre>
+        </div>
+
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Ordem respeitando chaves estrangeiras (pai -> filho) para restauração
+        const TABELAS_BACKUP = [
+            { nome: 'ciclos', titulo: 'Ciclos Semestrais', icone: 'fa-calendar-days', isView: false, onConflict: 'id' },
+            { nome: 'perfis', titulo: 'Perfis de Usuários', icone: 'fa-users', isView: false, onConflict: 'id' },
+            { nome: 'imoveis', titulo: 'Imóveis e Blocos', icone: 'fa-house', isView: false, onConflict: 'id' },
+            { nome: 'participacoes', titulo: 'Participações por Ciclo', icone: 'fa-clipboard-list', isView: false, onConflict: 'id' },
+            { nome: 'avaliacoes_selecao', titulo: 'Avaliações (Fase 1)', icone: 'fa-clipboard-check', isView: false, onConflict: 'id' },
+            { nome: 'avaliacoes_julgadora', titulo: 'Votos Julgadora (Fase 2)', icone: 'fa-gavel', isView: false, onConflict: 'id' },
+            { nome: 'fotos_participacao', titulo: 'Metadados de Fotos', icone: 'fa-images', isView: false, onConflict: 'id' },
+            { nome: 'vw_resultados_consolidados', titulo: 'View Resultados', icone: 'fa-trophy', isView: true }
+        ];
+
+        // Ordem inversa (filho -> pai) caso o usuário marque "Limpar antes de restaurar"
+        const ORDEM_LIMPEZA = [
+            'fotos_participacao',
+            'avaliacoes_julgadora',
+            'avaliacoes_selecao',
+            'participacoes',
+            'imoveis',
+            'ciclos'
+        ];
+
+        let usuarioAdmin = null;
+        let dadosBackupAtual = null;
+        let dadosRestoreCarregado = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            usuarioAdmin = await AuthService.obterUsuarioLogado(true);
+            if (!usuarioAdmin) return;
+
+            if (usuarioAdmin.perfil !== 'admin') {
+                alert('Acesso negado: somente o Administrador do Sistema pode acessar Backup e Restauração.');
+                window.location.replace('app.html');
+                return;
+            }
+
+            document.getElementById('admin-identificacao').textContent =
+                `${usuarioAdmin.posto_graduacao} ${usuarioAdmin.nome_guerra} (Admin)`;
+        });
+
+        function registrarLog(mensagem) {
+            const pre = document.getElementById('console-log');
+            const hora = new Date().toLocaleTimeString('pt-BR');
+            pre.textContent += `\n[${hora}] ${mensagem}`;
+            pre.scrollTop = pre.scrollHeight;
+        }
+
+        // =====================================================================
+        // BACKUP (EXPORTAÇÃO)
+        // =====================================================================
+        async function buscarTabelaCompleta(nomeTabela) {
+            const tamanhoPagina = 1000;
+            let inicio = 0;
+            let todosRegistros = [];
+
+            while (true) {
+                const { data, error } = await supabaseClient
+                    .from(nomeTabela)
+                    .select('*')
+                    .range(inicio, inicio + tamanhoPagina - 1);
+
+                if (error) throw new Error(`Falha ao ler "${nomeTabela}": ${error.message}`);
+                if (!data || data.length === 0) break;
+
+                todosRegistros = todosRegistros.concat(data);
+                if (data.length < tamanhoPagina) break;
+                inicio += tamanhoPagina;
+            }
+
+            return todosRegistros;
+        }
+
+        async function executarBackupCompleto() {
+            const btn = document.getElementById('btn-executar-backup');
+            const boxProgresso = document.getElementById('box-progresso');
+            const boxDownloads = document.getElementById('box-downloads');
+            const gridResumo = document.getElementById('grid-resumo-tabelas');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            boxProgresso.classList.remove('hidden');
+            boxDownloads.classList.add('hidden');
+            gridResumo.innerHTML = '';
+
+            document.getElementById('console-log').textContent = '';
+            document.getElementById('timestamp-log').textContent = new Date().toLocaleString('pt-BR');
+            registrarLog(`Iniciando backup solicitado por ${usuarioAdmin.posto_graduacao} ${usuarioAdmin.nome_guerra}...`);
+
+            const resultado = {
+                sistema: 'Prêmio PNR Padrão e Bloco Padrão - Com4ºDN',
+                data_backup_iso: new Date().toISOString(),
+                gerado_por: {
+                    id: usuarioAdmin.id,
+                    nip: usuarioAdmin.nip,
+                    militar: `${usuarioAdmin.posto_graduacao} ${usuarioAdmin.nome_guerra}`
+                },
+                tabelas: {},
+                contagens: {}
+            };
+
+            try {
+                let totalGeralRegistros = 0;
+
+                for (let i = 0; i < TABELAS_BACKUP.length; i++) {
+                    const tab = TABELAS_BACKUP[i];
+                    const pct = Math.round(((i + 1) / TABELAS_BACKUP.length) * 100);
+
+                    document.getElementById('status-texto').textContent = `Extraindo ${tab.titulo} (${tab.nome})...`;
+                    document.getElementById('status-percentual').textContent = `${pct}%`;
+                    document.getElementById('barra-progresso').style.width = `${pct}%`;
+
+                    const registros = await buscarTabelaCompleta(tab.nome);
+                    resultado.tabelas[tab.nome] = registros;
+                    resultado.contagens[tab.nome] = registros.length;
+
+                    if (!tab.isView) totalGeralRegistros += registros.length;
+
+                    registrarLog(`✔ ${tab.nome}: ${registros.length} registro(s) extraído(s).`);
+
+                    gridResumo.innerHTML += `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+                            <p class="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                                <i class="fa-solid ${tab.icone} text-blue-950"></i> ${tab.titulo}
+                            </p>
+                            <p class="text-xl font-extrabold text-blue-950 mt-1">${registros.length}</p>
+                            <p class="text-[10px] font-mono text-slate-400">${tab.nome}</p>
+                        </div>
+                    `;
+                }
+
+                dadosBackupAtual = resultado;
+                document.getElementById('status-texto').textContent = 'Extração concluída com sucesso!';
+                document.getElementById('resumo-arquivo-final').textContent =
+                    `Total de ${totalGeralRegistros} registros reais extraídos em ${TABELAS_BACKUP.filter(t => !t.isView).length} tabelas.`;
+                boxDownloads.classList.remove('hidden');
+                registrarLog('Backup concluído com sucesso! Escolha o formato de download acima.');
+            } catch (err) {
+                registrarLog(`✖ ERRO: ${err.message}`);
+                alert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+            }
+        }
+
+        function gerarTimestampArquivo() {
+            const agora = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}_${pad(agora.getHours())}h${pad(agora.getMinutes())}`;
+        }
+
+        function dispararDownload(conteudo, nomeArquivo, mimeType) {
+            const blob = new Blob([conteudo], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = nomeArquivo;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function baixarArquivoJSON() {
+            if (!dadosBackupAtual) return;
+            const nome = `backup_premio_pnr_${gerarTimestampArquivo()}.json`;
+            const jsonFormatado = JSON.stringify(dadosBackupAtual, null, 2);
+            dispararDownload(jsonFormatado, nome, 'application/json;charset=utf-8');
+            registrarLog(`Download iniciado: ${nome}`);
+        }
+
+        function escaparValorSQL(val) {
+            if (val === null || val === undefined) return 'NULL';
+            if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+            if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+            if (typeof val === 'object') {
+                const jsonStr = JSON.stringify(val).replace(/'/g, "''");
+                return `'${jsonStr}'::jsonb`;
+            }
+            const textoEscapado = String(val).replace(/'/g, "''");
+            return `'${textoEscapado}'`;
+        }
+
+        function baixarArquivoSQL() {
+            if (!dadosBackupAtual) return;
+            const linhas = [];
+            linhas.push('-- ==============================================================================');
+            linhas.push('-- BACKUP SQL - PRÊMIO PNR PADRÃO E BLOCO PADRÃO (Com4ºDN)');
+            linhas.push(`-- Gerado em: ${new Date().toLocaleString('pt-BR')} por ${usuarioAdmin.posto_graduacao} ${usuarioAdmin.nome_guerra}`);
+            linhas.push('-- ==============================================================================\n');
+            linhas.push('BEGIN;\n');
+
+            for (const tab of TABELAS_BACKUP) {
+                if (tab.isView) continue;
+                const registros = dadosBackupAtual.tabelas[tab.nome] || [];
+                linhas.push(`-- Tabela: public.${tab.nome} (${registros.length} registros)`);
+
+                if (registros.length === 0) {
+                    linhas.push('-- (Sem registros)\n');
+                    continue;
+                }
+
+                for (const reg of registros) {
+                    const colunas = Object.keys(reg);
+                    const nomesColunas = colunas.map(c => `"${c}"`).join(', ');
+                    const valores = colunas.map(c => escaparValorSQL(reg[c])).join(', ');
+                    linhas.push(`INSERT INTO public.${tab.nome} (${nomesColunas}) VALUES (${valores}) ON CONFLICT DO NOTHING;`);
+                }
+                linhas.push('');
+            }
+
+            linhas.push('COMMIT;\n');
+
+            const nome = `backup_premio_pnr_${gerarTimestampArquivo()}.sql`;
+            dispararDownload(linhas.join('\n'), nome, 'application/sql;charset=utf-8');
+            registrarLog(`Download iniciado: ${nome}`);
+        }
+
+        // =====================================================================
+        // RESTAURAÇÃO (IMPORTAÇÃO DO .JSON)
+        // =====================================================================
+        function carregarArquivoParaRestore(file) {
+            if (!file) return;
+            document.getElementById('nome-arquivo-restore').textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const json = JSON.parse(e.target.result);
+                    if (!json || typeof json.tabelas !== 'object') {
+                        throw new Error('Arquivo inválido: não contém o objeto "tabelas" esperado.');
+                    }
+
+                    dadosRestoreCarregado = json;
+                    const dataStr = json.data_backup_iso
+                        ? new Date(json.data_backup_iso).toLocaleString('pt-BR')
+                        : 'Data não informada';
+                    const autorStr = json.gerado_por?.militar || 'Desconhecido';
+
+                    document.getElementById('meta-arquivo-restore').textContent =
+                        `Gerado em ${dataStr} por ${autorStr}.`;
+
+                    const grid = document.getElementById('grid-preview-restore');
+                    grid.innerHTML = TABELAS_BACKUP.filter(t => !t.isView).map(t => {
+                        const qtd = (json.tabelas[t.nome] || []).length;
+                        return `
+                            <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+                                <p class="text-[10px] font-bold uppercase text-slate-500">${t.titulo}</p>
+                                <p class="text-base font-extrabold text-blue-950">${qtd}</p>
+                            </div>
+                        `;
+                    }).join('');
+
+                    document.getElementById('box-preview-restore').classList.remove('hidden');
+                    registrarLog(`Arquivo "${file.name}" carregado para pré-visualização.`);
+                } catch (err) {
+                    dadosRestoreCarregado = null;
+                    document.getElementById('box-preview-restore').classList.add('hidden');
+                    alert(`Erro ao ler arquivo JSON: ${err.message}`);
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function cancelarPreviewRestore() {
+            dadosRestoreCarregado = null;
+            document.getElementById('input-arquivo-restore').value = '';
+            document.getElementById('nome-arquivo-restore').textContent = 'Clique para selecionar o arquivo de backup (.JSON)';
+            document.getElementById('box-preview-restore').classList.add('hidden');
+            document.getElementById('chk-limpar-antes').checked = false;
+        }
+
+        async function executarRestauracao() {
+            if (!dadosRestoreCarregado) return;
+
+            const limparAntes = document.getElementById('chk-limpar-antes').checked;
+            const msgConfirmacao = limparAntes
+                ? 'ATENÇÃO: Os dados atuais de ciclos, imóveis, participações, avaliações e fotos serão APAGADOS antes da restauração.\n\nDeseja continuar?'
+                : 'Os dados do arquivo serão mesclados/restaurados no banco (registros com mesmo ID serão atualizados).\n\nDeseja continuar?';
+
+            if (!confirm(msgConfirmacao)) return;
+
+            const btn = document.getElementById('btn-executar-restore');
+            const boxProg = document.getElementById('box-progresso-restore');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            boxProg.classList.remove('hidden');
+
+            document.getElementById('timestamp-log').textContent = new Date().toLocaleString('pt-BR');
+            registrarLog('Iniciando processo de restauração...');
+
+            try {
+                // 1. Limpeza opcional (na ordem filho -> pai)
+                if (limparAntes) {
+                    registrarLog('Limpando dados atuais (preservando perfis de usuários)...');
+                    for (const nomeTab of ORDEM_LIMPEZA) {
+                        const { error: delErr } = await supabaseClient
+                            .from(nomeTab)
+                            .delete()
+                            .not('id', 'is', null);
+
+                        if (delErr) {
+                            throw new Error(`Erro ao limpar tabela "${nomeTab}": ${delErr.message}`);
+                        }
+                        registrarLog(`✔ Limpeza concluída em ${nomeTab}.`);
+                    }
+                }
+
+                // 2. Inserção/Atualização em lotes de 200 (na ordem pai -> filho)
+                const tabelasParaRestaurar = TABELAS_BACKUP.filter(t => !t.isView);
+                const tamanhoLote = 200;
+
+                for (let i = 0; i < tabelasParaRestaurar.length; i++) {
+                    const tab = tabelasParaRestaurar[i];
+                    const registros = dadosRestoreCarregado.tabelas[tab.nome] || [];
+                    const pct = Math.round(((i + 1) / tabelasParaRestaurar.length) * 100);
+
+                    document.getElementById('status-texto-restore').textContent =
+                        `Restaurando ${tab.titulo} (${registros.length} reg.)...`;
+                    document.getElementById('status-percentual-restore').textContent = `${pct}%`;
+                    document.getElementById('barra-progresso-restore').style.width = `${pct}%`;
+
+                    if (registros.length === 0) {
+                        registrarLog(`• ${tab.nome}: nenhum registro no arquivo.`);
+                        continue;
+                    }
+
+                    for (let j = 0; j < registros.length; j += tamanhoLote) {
+                        const lote = registros.slice(j, j + tamanhoLote);
+                        const { error: upErr } = await supabaseClient
+                            .from(tab.nome)
+                            .upsert(lote, { onConflict: tab.onConflict });
+
+                        if (upErr) {
+                            throw new Error(`Erro ao restaurar "${tab.nome}": ${upErr.message}`);
+                        }
+                    }
+
+                    registrarLog(`✔ ${tab.nome}: ${registros.length} registro(s) restaurado(s).`);
+                }
+
+                document.getElementById('status-texto-restore').textContent = 'Restauração concluída com sucesso!';
+                registrarLog('Restauração finalizada com sucesso!');
+                alert('Restauração concluída com sucesso!');
+            } catch (err) {
+                registrarLog(`✖ ERRO NA RESTAURAÇÃO: ${err.message}`);
+                alert(`Falha na restauração: ${err.message}`);
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+            }
+        }
+    </script>
+</body>
+</html>

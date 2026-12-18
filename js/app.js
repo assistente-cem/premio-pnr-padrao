@@ -1,5 +1,5 @@
 // ==============================================================================
-// LÓGICA PRINCIPAL DO SISTEMA: PRÊMIO PNR PADRÃO E BLOCO PADRÃO (Com4ºDN) 
+// LÓGICA PRINCIPAL DO SISTEMA: PRÊMIO PNR PADRÃO E BLOCO PADRÃO (Com4ºDN)
 // ==============================================================================
 
 const ITENS_ANEXO_AB_PNR = [
@@ -420,7 +420,7 @@ async function carregarDadosDoCiclo() {
 }
 
 // ==============================================================================
-// 3. GESTÃO, LISTAGEM E EDIÇÃO DE USUÁRIOS
+// 3. GESTÃO, LISTAGEM, EDIÇÃO E EXCLUSÃO SEGURA DE USUÁRIOS
 // ==============================================================================
 function abrirModalNovoUsuario() {
     const form = document.getElementById('form-criar-usuario-direto');
@@ -492,7 +492,7 @@ document.getElementById('form-criar-usuario-direto').addEventListener('submit', 
         const nip = document.getElementById('usr-nip').value.trim();
         const email = document.getElementById('usr-email').value.trim().toLowerCase();
         const password = document.getElementById('usr-senha').value;
-        const posto_graduacao = document.getElementById('usr-posto').value.trim();
+        const posto_graduacao = document.getElementById('usr-posto').value.trim().toUpperCase();
         const nome_guerra = document.getElementById('usr-guerra').value.trim().toUpperCase();
         const nome_completo = document.getElementById('usr-completo').value.trim();
         const perfil = document.getElementById('usr-papel').value;
@@ -594,7 +594,11 @@ function renderizarTabelaUsuarios() {
         return;
     }
 
-    tbody.innerHTML = filtrados.map(u => `
+    tbody.innerHTML = filtrados.map(u => {
+        const nomeExibicaoEscapado = `${u.posto_graduacao || ''} ${u.nome_guerra || ''}`.trim().replace(/'/g, "\\'");
+        const ehProprioUsuario = u.id === usuarioAtual.id;
+
+        return `
         <tr class="${!u.ativo ? 'bg-slate-50 opacity-60' : 'hover:bg-slate-50'}">
             <td class="p-3 font-mono text-xs font-bold">${u.nip}</td>
             <td class="p-3 font-bold text-slate-900">${u.posto_graduacao} ${u.nome_guerra}</td>
@@ -621,15 +625,48 @@ function renderizarTabelaUsuarios() {
                     class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
                     <i class="fa-solid fa-key"></i>
                 </button>
-                ${u.id !== usuarioAtual.id ? `
+                ${!ehProprioUsuario ? `
                     <button onclick="alternarStatusUsuario('${u.id}', ${!u.ativo})"
-                        class="px-2.5 py-1 rounded text-xs font-semibold ${u.ativo ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
+                        class="px-2.5 py-1 rounded text-xs font-semibold ${u.ativo ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'}">
                         ${u.ativo ? 'Desativar' : 'Ativar'}
                     </button>
-                ` : ''}
+                    <button onclick="excluirUsuarioAdmin('${u.id}', '${nomeExibicaoEscapado}')" title="Excluir usuário permanentemente"
+                        class="px-2.5 py-1 rounded bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 text-xs font-semibold transition">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                ` : `
+                    <button disabled title="Você não pode excluir sua própria conta"
+                        class="px-2.5 py-1 rounded bg-slate-100 text-slate-400 text-xs cursor-not-allowed">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                `}
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
+}
+
+async function excluirUsuarioAdmin(usuarioId, nomeIdentificacao) {
+    const confirmou = confirm(
+        `ATENÇÃO: Deseja realmente excluir permanentemente o usuário ${nomeIdentificacao}?\n\n` +
+        `Esta ação removerá o acesso e desvinculará/limpará dependências automaticamente ` +
+        `para não travar o processo de votação ou encerramento do ciclo.`
+    );
+    if (!confirmou) return;
+
+    try {
+        const { error } = await supabaseClient.rpc('admin_excluir_usuario', {
+            p_usuario_id: usuarioId
+        });
+
+        if (error) throw error;
+
+        mostrarToast(`Usuário ${nomeIdentificacao} excluído com sucesso!`);
+        await carregarPerfisSistema();
+        if (cicloAtivo) await carregarDadosDoCiclo();
+    } catch (err) {
+        console.error('Erro ao excluir usuário:', err);
+        mostrarToast(err.message || 'Erro ao excluir usuário.', 'erro');
+    }
 }
 
 function atualizarOpcoesFuncaoEdicao() {
@@ -717,7 +754,7 @@ document.getElementById('form-editar-usuario').addEventListener('submit', async 
 
     try {
         const id = document.getElementById('edit-usr-id').value;
-        const posto_graduacao = document.getElementById('edit-usr-posto').value.trim();
+        const posto_graduacao = document.getElementById('edit-usr-posto').value.trim().toUpperCase();
         const nome_guerra = document.getElementById('edit-usr-guerra').value.trim().toUpperCase();
         const nome_completo = document.getElementById('edit-usr-completo').value.trim();
         const perfil = document.getElementById('edit-usr-papel').value;
@@ -1053,7 +1090,7 @@ document.getElementById('form-cadastro-imovel').addEventListener('submit', async
 
         const vila = categoria === 'BLOCO_PADRAO' ? 'ALBATROZ' : document.getElementById('cad-vila').value;
         const omr = vila === 'CIABA' ? 'CIABA' : 'BNVC';
-        const permPosto = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-posto').value.trim() : null;
+        const permPosto = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-posto').value.trim().toUpperCase() : null;
         const permNome = categoria === 'PNR_PADRAO' ? document.getElementById('cad-perm-nome').value.trim() : null;
 
         const { data: imovelData, error: imovelErr } = await supabaseClient
@@ -1865,7 +1902,7 @@ function renderizarRankings() {
             }
 
             return `
-            <tr class="${item.colocacao_final ? 'bg-amber-50/70' : 'hover:bg-slate-50'}">
+            <tr class="${item.colocacao_final ? 'bg-amber-100/90' : 'hover:bg-slate-50'}">
                 <td class="p-3">${badgeColocacao}</td>
                 <td class="p-3 font-bold text-slate-900">${item.identificacao} <span class="text-xs font-normal text-slate-500">(${vilaExibicao})</span></td>
                 ${!ocultarPermissionario ? `<td class="p-3 text-xs text-slate-600">${item.categoria !== 'BLOCO_PADRAO' && item.permissionario_nome ? `${item.permissionario_posto || ''} ${item.permissionario_nome}` : '—'}</td>` : ''}
@@ -2036,7 +2073,7 @@ function gerarRelatorioHistorico() {
 }
 
 // ==============================================================================
-// 12. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
+// 12. CONTROLES DE CICLO, BACKUP E IMPEDIMENTOS (ADMIN)
 // ==============================================================================
 document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2062,21 +2099,30 @@ function renderizarPainelAdmin() {
     const txtFase = document.getElementById('texto-fase-admin');
     const btnsFase = document.getElementById('botoes-fase-admin');
 
+    const btnBackupHtml = `
+        <a href="backup.html"
+            class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-3 py-2 rounded-lg text-xs inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-database text-amber-400"></i> Backup e Restauração
+        </a>
+    `;
+
     if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO') {
         txtFase.textContent = 'Fase 1 em andamento: Liberação automática para a Julgadora quando todos os membros obrigatórios votarem.';
         btnsFase.innerHTML = `
+            ${btnBackupHtml}
             <button onclick="encerrarFase1EClassificarTop5()" class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-4 py-2 rounded-lg text-xs shadow">
                 <i class="fa-solid fa-forward-step mr-1"></i> Forçar Encerramento da Fase 1 e Classificar Top 5
             </button>`;
     } else if (cicloAtivo.fase_atual === 'JULGAMENTO') {
         txtFase.textContent = 'Fase 2 em andamento: Comissão Julgadora votando nos Top 5 de cada vila.';
         btnsFase.innerHTML = `
+            ${btnBackupHtml}
             <button onclick="alterarFaseCiclo('CADASTRO_E_SELECAO')" class="bg-slate-600 hover:bg-slate-700 text-white font-semibold px-3 py-2 rounded-lg text-xs">
                 Reabrir Fase 1
             </button>`;
     } else {
         txtFase.textContent = 'Ciclo Encerrado e Homologado.';
-        btnsFase.innerHTML = '';
+        btnsFase.innerHTML = btnBackupHtml;
     }
 
     const tbodyImp = document.getElementById('tbody-impedimentos');
@@ -2118,3 +2164,4 @@ async function alterarFaseCiclo(novaFase) {
     await supabaseClient.from('ciclos').update({ fase_atual: novaFase }).eq('id', cicloAtivo.id);
     await carregarCiclos();
 }
+```[cite: 3, 4]
