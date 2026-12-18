@@ -2164,4 +2164,3 @@ async function alterarFaseCiclo(novaFase) {
     await supabaseClient.from('ciclos').update({ fase_atual: novaFase }).eq('id', cicloAtivo.id);
     await carregarCiclos();
 }
-```[cite: 3, 4]
