@@ -85,6 +85,21 @@ let filaFotosCadastro = [];
 let lightboxFotos = [];
 let lightboxIndiceAtual = 0;
 
+// Helper de aviso padrão quando não há ciclo ativo
+function htmlAvisoSemCiclo(tituloAba) {
+    return `
+        <div class="col-span-full bg-amber-50 border border-amber-200 rounded-xl p-6 text-center space-y-2">
+            <i class="fa-solid fa-circle-info text-2xl text-amber-600"></i>
+            <h3 class="font-bold text-slate-900 text-sm">Nenhum ciclo ativo para exibir ${tituloAba}</h3>
+            <p class="text-xs text-slate-600">
+                ${usuarioAtual?.perfil === 'admin'
+                    ? 'Acesse a aba <strong>Administração</strong> e crie um novo ciclo para iniciar o cadastramento e a votação.'
+                    : 'Aguarde a criação de um novo ciclo pelo Administrador do sistema.'}
+            </p>
+        </div>
+    `;
+}
+
 // ==============================================================================
 // LOGOUT E FORMATAÇÃO DE CAMPOS (NIP E E-MAIL)
 // ==============================================================================
@@ -295,6 +310,12 @@ function ativarAba(tabId) {
         carregarPerfisSistema();
     } else if (tabId === 'tab-cadastro-imovel') {
         prepararAbaCadastroImovel();
+    } else if (tabId === 'tab-selecao') {
+        renderizarListaSelecao();
+    } else if (tabId === 'tab-julgadora') {
+        renderizarListaJulgadora();
+    } else if (tabId === 'tab-resultados') {
+        renderizarRankings();
     } else if (tabId === 'tab-pendencias') {
         renderizarPainelPendenciasVotacao();
     } else if (tabId === 'tab-relatorios') {
@@ -327,11 +348,23 @@ async function carregarCiclos() {
     selectRelCiclo.innerHTML = '<option value="TODOS">Todos os Ciclos Registrados</option>';
 
     if (ciclosLista.length === 0) {
+        cicloAtivo = null;
+        participacoesCache = [];
         selectCiclo.innerHTML = '<option value="">Nenhum ciclo criado</option>';
-        document.getElementById('header-subtitulo').textContent = 'Aguardando criação de ciclo pelo Administrador';
+        document.getElementById('header-subtitulo').textContent = 'Nenhum ciclo ativo no momento';
+        const badgeFase = document.getElementById('badge-fase-ciclo');
+        if (badgeFase) badgeFase.textContent = 'Sem ciclo';
+
+        await carregarPerfisSistema();
         if (usuarioAtual.perfil === 'admin') {
-            await carregarPerfisSistema();
             renderizarDashboardAdmin();
+            renderizarPainelAdmin();
+        }
+        renderizarListaSelecao();
+        renderizarListaJulgadora();
+        renderizarRankings();
+        if (podeGerarRelatoriosEVerPendencias(usuarioAtual)) {
+            renderizarPainelPendenciasVotacao();
         }
         return;
     }
@@ -372,7 +405,7 @@ async function carregarDadosDoCiclo() {
         .order('identificacao', { ascending: true });
 
     todosResultadosHistoricos = (allRes || []).map(normalizarRegistroUnidade);
-    participacoesCache = todosResultadosHistoricos.filter(r => r.ciclo_id === cicloAtivo.id);
+    participacoesCache = cicloAtivo ? todosResultadosHistoricos.filter(r => r.ciclo_id === cicloAtivo.id) : [];
 
     const idsPart = participacoesCache.map(p => p.participacao_id);
     avaliacoesSelecaoCiclo = [];
@@ -1144,6 +1177,17 @@ document.getElementById('form-cadastro-imovel').addEventListener('submit', async
 // ==============================================================================
 function renderizarListaSelecao() {
     const grid = document.getElementById('grid-selecao');
+    if (!grid) return;
+
+    if (!cicloAtivo) {
+        const txtProg = document.getElementById('texto-progresso-selecao');
+        const barraProg = document.getElementById('barra-progresso-selecao');
+        if (txtProg) txtProg.textContent = '0 / 0 avaliados (0%)';
+        if (barraProg) barraProg.style.width = '0%';
+        grid.innerHTML = htmlAvisoSemCiclo('a Comissão de Seleção');
+        return;
+    }
+
     const catFiltro = document.getElementById('filtro-selecao-categoria').value;
     const vilaFiltro = document.getElementById('filtro-selecao-vila').value || 'TODAS';
     const statusFiltro = document.getElementById('filtro-selecao-status').value;
@@ -1473,6 +1517,17 @@ function obterFinalistasFase2() {
 
 function renderizarListaJulgadora() {
     const grid = document.getElementById('grid-julgadora');
+    if (!grid) return;
+
+    if (!cicloAtivo) {
+        const txtProg = document.getElementById('texto-progresso-julgadora');
+        const barraProg = document.getElementById('barra-progresso-julgadora');
+        if (txtProg) txtProg.textContent = '0 / 0 votados (0%)';
+        if (barraProg) barraProg.style.width = '0%';
+        grid.innerHTML = htmlAvisoSemCiclo('a Comissão Julgadora');
+        return;
+    }
+
     const filtroGrupo = document.getElementById('filtro-julgadora-grupo').value;
     const filtroStatus = document.getElementById('filtro-julgadora-status').value;
 
@@ -1633,7 +1688,12 @@ document.getElementById('form-ficha-julgadora').addEventListener('submit', async
 // ==============================================================================
 function renderizarPainelPendenciasVotacao() {
     const container = document.getElementById('container-pendencias-votacao');
-    if (!container || !cicloAtivo) return;
+    if (!container) return;
+
+    if (!cicloAtivo) {
+        container.innerHTML = htmlAvisoSemCiclo('as Pendências de Votação');
+        return;
+    }
 
     const elegiveis = participacoesCache.filter(p => p.elegivel);
     const finalistas = obterFinalistasFase2();
@@ -1845,7 +1905,13 @@ async function excluirFoto(fotoId, storagePath) {
 function renderizarRankings() {
     const container = document.getElementById('container-rankings');
     const acoesBox = document.getElementById('acoes-presidente-admin');
-    acoesBox.innerHTML = '';
+    if (!container) return;
+    if (acoesBox) acoesBox.innerHTML = '';
+
+    if (!cicloAtivo) {
+        container.innerHTML = htmlAvisoSemCiclo('os Resultados e Rankings');
+        return;
+    }
 
     const ocultarPermissionario = isPerfilJulgadora();
 
@@ -2095,9 +2161,10 @@ document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) 
 });
 
 function renderizarPainelAdmin() {
-    if (!cicloAtivo) return;
     const txtFase = document.getElementById('texto-fase-admin');
     const btnsFase = document.getElementById('botoes-fase-admin');
+    const tbodyImp = document.getElementById('tbody-impedimentos');
+    const painelQuorum = document.getElementById('painel-quorum-comissoes');
 
     const btnBackupHtml = `
         <a href="backup.html"
@@ -2105,6 +2172,20 @@ function renderizarPainelAdmin() {
             <i class="fa-solid fa-database text-amber-400"></i> Backup e Restauração
         </a>
     `;
+
+    if (!cicloAtivo) {
+        if (txtFase) {
+            txtFase.innerHTML = '<span class="text-amber-700 font-semibold"><i class="fa-solid fa-circle-info mr-1"></i> Não existe nenhum ciclo ativo no momento.</span> Crie um novo ciclo ao lado para iniciar o período de cadastramento e votação.';
+        }
+        if (btnsFase) btnsFase.innerHTML = btnBackupHtml;
+        if (painelQuorum) {
+            painelQuorum.innerHTML = '<p class="text-xs text-slate-500 italic">O quórum das comissões será exibido automaticamente assim que um ciclo for criado.</p>';
+        }
+        if (tbodyImp) {
+            tbodyImp.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-xs text-slate-500">Nenhum ciclo ativo para listar imóveis impedidos.</td></tr>';
+        }
+        return;
+    }
 
     if (cicloAtivo.fase_atual === 'CADASTRO_E_SELECAO') {
         txtFase.textContent = 'Fase 1 em andamento: Liberação automática para a Julgadora quando todos os membros obrigatórios votarem.';
@@ -2125,7 +2206,6 @@ function renderizarPainelAdmin() {
         btnsFase.innerHTML = btnBackupHtml;
     }
 
-    const tbodyImp = document.getElementById('tbody-impedimentos');
     tbodyImp.innerHTML = participacoesCache.map(p => `
         <tr>
             <td class="p-3 text-xs font-semibold">${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO • ALBATROZ' : `PNR • ${p.vila}`}</td>
