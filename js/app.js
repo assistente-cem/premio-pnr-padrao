@@ -39,10 +39,9 @@ const FUNCOES_COMISSAO = {
         'Presidente da Associação dos Permissionários (AP) — Espadarte',
         'Presidente da Associação dos Permissionários (AP) — Albatroz',
         'Presidente da Associação dos Permissionários (AP) — Veleiro/UMI',
-        'Prefeito (Vila Naval Espadarte)',
-        'Prefeito (Vilas Navais Veleiro/UMI e Albatroz)',
-        'Encarregado do Patrimônio Imobiliário (Espadarte)',
-        'Encarregado do Patrimônio Imobiliário (Veleiro/UMI e Albatroz)',
+        'Prefeito (Vilas Navais)',
+        'Encarregado do Patrimônio Imobiliário (Com4ºDN)',
+        'Encarregado do Patrimônio Imobiliário (BNVC)',
         'Suboficial-Mor do Com4ºDN',
         'Outros'
     ],
@@ -93,7 +92,7 @@ function htmlAvisoSemCiclo(tituloAba) {
             <h3 class="font-bold text-slate-900 text-sm">Nenhum ciclo ativo para exibir ${tituloAba}</h3>
             <p class="text-xs text-slate-600">
                 ${usuarioAtual?.perfil === 'admin'
-                    ? 'Acesse a aba <strong>Administração</strong> e crie um novo ciclo para iniciar o cadastramento e a votação.'
+                    ? 'Acesse a aba <strong>Painel Admin</strong> e crie um novo ciclo para iniciar o cadastramento e a votação.'
                     : 'Aguarde a criação de um novo ciclo pelo Administrador do sistema.'}
             </p>
         </div>
@@ -129,7 +128,7 @@ function aplicarMascaraNIP(input) {
 }
 
 // ==============================================================================
-// HELPERS DE PERMISSÕES E REGRAS DE NEGÓCIO
+// HELPERS DE PERMISSÕES E MÚLTIPLAS FUNÇÕES
 // ==============================================================================
 function normalizarRegistroUnidade(r) {
     const isBloco = r.categoria === 'BLOCO_PADRAO' || /^bloco\b/i.test((r.identificacao || '').trim());
@@ -147,15 +146,24 @@ function normalizarRegistroUnidade(r) {
     return r;
 }
 
+function parseFuncoesUsuario(textoFuncao) {
+    if (!textoFuncao) return [];
+    return textoFuncao
+        .split(';')
+        .map(f => f.trim())
+        .filter(Boolean);
+}
+
 function isUsuarioPrefeito(u = usuarioAtual) {
     if (!u) return false;
-    return /^Prefeito\b/i.test((u.funcao_comissao || '').trim());
+    return parseFuncoesUsuario(u.funcao_comissao).some(f => /Prefeito/i.test(f));
 }
 
 function isUsuarioComandanteOuImediatoOMR(u = usuarioAtual) {
     if (!u) return false;
-    const func = (u.funcao_comissao || '').trim();
-    return /^(Comandante da BNVC|Imediato da BNVC|Comandante do CIABA|Imediato do CIABA|Comandante da OMR|Imediato da OMR)/i.test(func);
+    return parseFuncoesUsuario(u.funcao_comissao).some(f =>
+        /(Comandante da BNVC|Imediato da BNVC|Comandante do CIABA|Imediato do CIABA|Comandante da OMR|Imediato da OMR)/i.test(f)
+    );
 }
 
 function podeCadastrarImoveis(u = usuarioAtual) {
@@ -171,17 +179,15 @@ function podeGerarRelatoriosEVerPendencias(u = usuarioAtual) {
 function isMembroVotanteSelecaoObrigatorio(u) {
     if (!u || !u.ativo) return false;
     if (u.perfil !== 'comissao_selecao') return false;
-    const func = (u.funcao_comissao || '').trim();
-    if (!func || /^Outros\b/i.test(func)) return false;
-    return true;
+    const funcoes = parseFuncoesUsuario(u.funcao_comissao);
+    return funcoes.some(f => f && !/^Outros\b/i.test(f));
 }
 
 function isMembroVotanteJulgadoraObrigatorio(u) {
     if (!u || !u.ativo) return false;
     if (u.perfil !== 'comissao_julgadora' && u.perfil !== 'presidente_julgadora') return false;
-    const func = (u.funcao_comissao || '').trim();
-    if (!func || /^Outros\b/i.test(func)) return false;
-    return true;
+    const funcoes = parseFuncoesUsuario(u.funcao_comissao);
+    return funcoes.some(f => f && !/^Outros\b/i.test(f));
 }
 
 function isPerfilJulgadora() {
@@ -453,8 +459,52 @@ async function carregarDadosDoCiclo() {
 }
 
 // ==============================================================================
-// 3. GESTÃO, LISTAGEM, EDIÇÃO E EXCLUSÃO SEGURA DE USUÁRIOS
+// 3. GESTÃO, LISTAGEM, EDIÇÃO E EXCLUSÃO SEGURA DE USUÁRIOS (MÚLTIPLAS FUNÇÕES)
 // ==============================================================================
+function obterListaFuncoes(papel, omr) {
+    if (papel === 'cadastramento') return FUNCOES_COMISSAO.CADASTRAMENTO;
+    if (papel === 'comissao_selecao') {
+        return omr === 'CIABA' ? FUNCOES_COMISSAO.SELECAO_CIABA : FUNCOES_COMISSAO.SELECAO_BNVC;
+    }
+    if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora') return FUNCOES_COMISSAO.JULGADORA;
+    return FUNCOES_COMISSAO.ADMIN;
+}
+
+function renderizarCheckboxesFuncoes(containerId, checkboxName, listaOpcoes, selecionadas = [], onChangeHandler = '') {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    container.innerHTML = listaOpcoes.map((item, idx) => {
+        const isChecked = selecionadas.includes(item);
+        const safeId = `${checkboxName}-${idx}`;
+        return `
+        <label for="${safeId}" class="flex items-start gap-2.5 text-xs text-slate-800 cursor-pointer hover:bg-slate-100 p-1.5 rounded-lg transition">
+            <input type="checkbox" id="${safeId}" name="${checkboxName}" value="${item.replace(/"/g, '&quot;')}"
+                ${isChecked ? 'checked' : ''}
+                ${onChangeHandler ? `onchange="${onChangeHandler}"` : ''}
+                class="mt-0.5 w-4 h-4 accent-blue-950 rounded cursor-pointer shrink-0">
+            <span class="leading-snug">${item}</span>
+        </label>`;
+    }).join('');
+}
+
+function coletarFuncoesSelecionadas(checkboxName, inputOutrosId) {
+    const marcados = Array.from(document.querySelectorAll(`input[name="${checkboxName}"]:checked`))
+        .map(el => el.value);
+
+    const resultado = [];
+    for (const val of marcados) {
+        if (val === 'Outros') {
+            const textoOutros = (document.getElementById(inputOutrosId)?.value || '').trim();
+            if (textoOutros) resultado.push(`Outros: ${textoOutros}`);
+            else resultado.push('Outros');
+        } else {
+            resultado.push(val);
+        }
+    }
+    return resultado.join('; ');
+}
+
 function abrirModalNovoUsuario() {
     const form = document.getElementById('form-criar-usuario-direto');
     if (form) form.reset();
@@ -465,9 +515,7 @@ function abrirModalNovoUsuario() {
 function atualizarOpcoesFuncaoComissao() {
     const papel = document.getElementById('usr-papel')?.value;
     const omrSelect = document.getElementById('usr-omr');
-    const funcaoSelect = document.getElementById('usr-funcao');
-
-    if (!papel || !omrSelect || !funcaoSelect) return;
+    if (!papel || !omrSelect) return;
 
     if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora' || papel === 'admin') {
         if (omrSelect.value !== 'COM4DN' && omrSelect.value !== 'BNVC' && omrSelect.value !== 'CIABA') {
@@ -477,35 +525,18 @@ function atualizarOpcoesFuncaoComissao() {
         omrSelect.value = 'BNVC';
     }
 
-    let listaOpcoes = [];
-    if (papel === 'cadastramento') {
-        listaOpcoes = FUNCOES_COMISSAO.CADASTRAMENTO;
-    } else if (papel === 'comissao_selecao') {
-        listaOpcoes = omrSelect.value === 'CIABA'
-            ? FUNCOES_COMISSAO.SELECAO_CIABA
-            : FUNCOES_COMISSAO.SELECAO_BNVC;
-    } else if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora') {
-        listaOpcoes = FUNCOES_COMISSAO.JULGADORA;
-    } else {
-        listaOpcoes = FUNCOES_COMISSAO.ADMIN;
-    }
-
-    funcaoSelect.innerHTML = '';
-    listaOpcoes.forEach(item => {
-        funcaoSelect.add(new Option(item, item));
-    });
-
+    const listaOpcoes = obterListaFuncoes(papel, omrSelect.value);
+    renderizarCheckboxesFuncoes('usr-funcao-container', 'usr-funcao-chk', listaOpcoes, [], 'verificarFuncaoOutros()');
     verificarFuncaoOutros();
 }
 
 function verificarFuncaoOutros() {
-    const funcaoSelect = document.getElementById('usr-funcao');
+    const chkOutros = document.querySelector('input[name="usr-funcao-chk"][value="Outros"]');
     const boxOutros = document.getElementById('box-usr-funcao-outros');
     const inpOutros = document.getElementById('usr-funcao-outros');
+    if (!boxOutros || !inpOutros) return;
 
-    if (!funcaoSelect || !boxOutros || !inpOutros) return;
-
-    if (funcaoSelect.value === 'Outros') {
+    if (chkOutros && chkOutros.checked) {
         boxOutros.classList.remove('hidden');
         inpOutros.required = true;
     } else {
@@ -530,11 +561,11 @@ document.getElementById('form-criar-usuario-direto').addEventListener('submit', 
         const nome_completo = document.getElementById('usr-completo').value.trim();
         const perfil = document.getElementById('usr-papel').value;
         const omr = document.getElementById('usr-omr').value;
+        const funcao_comissao = coletarFuncoesSelecionadas('usr-funcao-chk', 'usr-funcao-outros');
 
-        const funcaoSelecionada = document.getElementById('usr-funcao').value;
-        const funcao_comissao = funcaoSelecionada === 'Outros'
-            ? `Outros: ${document.getElementById('usr-funcao-outros').value.trim()}`
-            : funcaoSelecionada;
+        if (!funcao_comissao) {
+            throw new Error('Selecione pelo menos uma função na comissão.');
+        }
 
         if (!/^\d{2}\.\d{4}\.\d{2}$/.test(nip)) {
             throw new Error('NIP inválido. Use o formato 99.9999.99.');
@@ -630,6 +661,10 @@ function renderizarTabelaUsuarios() {
     tbody.innerHTML = filtrados.map(u => {
         const nomeExibicaoEscapado = `${u.posto_graduacao || ''} ${u.nome_guerra || ''}`.trim().replace(/'/g, "\\'");
         const ehProprioUsuario = u.id === usuarioAtual.id;
+        const funcoesArr = parseFuncoesUsuario(u.funcao_comissao);
+        const funcoesHtml = funcoesArr.length > 0
+            ? funcoesArr.map(f => `<span class="inline-block bg-slate-100 border border-slate-200 text-slate-800 px-2 py-0.5 rounded text-[11px] mr-1 mb-1">${f}</span>`).join('')
+            : '—';
 
         return `
         <tr class="${!u.ativo ? 'bg-slate-50 opacity-60' : 'hover:bg-slate-50'}">
@@ -643,7 +678,7 @@ function renderizarTabelaUsuarios() {
                 <span class="font-semibold text-blue-950">${labelsPerfil[u.perfil] || u.perfil}</span>
                 <span class="block text-[11px] text-slate-500">OMR: ${u.omr}</span>
             </td>
-            <td class="p-3 text-xs font-medium text-slate-800">${u.funcao_comissao || '—'}</td>
+            <td class="p-3 text-xs font-medium text-slate-800">${funcoesHtml}</td>
             <td class="p-3 text-center">
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.ativo ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
                     ${u.ativo ? 'Ativo' : 'Inativo'}
@@ -702,39 +737,26 @@ async function excluirUsuarioAdmin(usuarioId, nomeIdentificacao) {
     }
 }
 
-function atualizarOpcoesFuncaoEdicao() {
+function atualizarOpcoesFuncaoEdicao(selecionadasPrevias = []) {
     const papel = document.getElementById('edit-usr-papel').value;
     const omrSelect = document.getElementById('edit-usr-omr');
-    const funcaoSelect = document.getElementById('edit-usr-funcao');
 
     if ((papel === 'comissao_selecao' || papel === 'cadastramento') && omrSelect.value === 'COM4DN') {
         omrSelect.value = 'BNVC';
     }
 
-    let listaOpcoes = [];
-    if (papel === 'cadastramento') {
-        listaOpcoes = FUNCOES_COMISSAO.CADASTRAMENTO;
-    } else if (papel === 'comissao_selecao') {
-        listaOpcoes = omrSelect.value === 'CIABA'
-            ? FUNCOES_COMISSAO.SELECAO_CIABA
-            : FUNCOES_COMISSAO.SELECAO_BNVC;
-    } else if (papel === 'comissao_julgadora' || papel === 'presidente_julgadora') {
-        listaOpcoes = FUNCOES_COMISSAO.JULGADORA;
-    } else {
-        listaOpcoes = FUNCOES_COMISSAO.ADMIN;
-    }
-
-    funcaoSelect.innerHTML = '';
-    listaOpcoes.forEach(item => funcaoSelect.add(new Option(item, item)));
+    const listaOpcoes = obterListaFuncoes(papel, omrSelect.value);
+    renderizarCheckboxesFuncoes('edit-usr-funcao-container', 'edit-usr-funcao-chk', listaOpcoes, selecionadasPrevias, 'verificarFuncaoOutrosEdicao()');
     verificarFuncaoOutrosEdicao();
 }
 
 function verificarFuncaoOutrosEdicao() {
-    const funcaoSelect = document.getElementById('edit-usr-funcao');
+    const chkOutros = document.querySelector('input[name="edit-usr-funcao-chk"][value="Outros"]');
     const boxOutros = document.getElementById('box-edit-usr-funcao-outros');
     const inpOutros = document.getElementById('edit-usr-funcao-outros');
+    if (!boxOutros || !inpOutros) return;
 
-    if (funcaoSelect.value === 'Outros') {
+    if (chkOutros && chkOutros.checked) {
         boxOutros.classList.remove('hidden');
         inpOutros.required = true;
     } else {
@@ -757,24 +779,26 @@ function abrirModalEditarUsuario(userId) {
     document.getElementById('edit-usr-papel').value = u.perfil;
     document.getElementById('edit-usr-omr').value = u.omr;
 
-    atualizarOpcoesFuncaoEdicao();
+    const listaOpcoes = obterListaFuncoes(u.perfil, u.omr);
+    const funcoesAtuais = parseFuncoesUsuario(u.funcao_comissao);
+    const selecionadas = [];
+    const textosOutros = [];
 
-    const funcaoAtual = (u.funcao_comissao || '').trim();
-    const funcaoSelect = document.getElementById('edit-usr-funcao');
-    const opcoesDisponiveis = Array.from(funcaoSelect.options).map(o => o.value);
-
-    if (funcaoAtual.startsWith('Outros:')) {
-        funcaoSelect.value = 'Outros';
-        verificarFuncaoOutrosEdicao();
-        document.getElementById('edit-usr-funcao-outros').value = funcaoAtual.replace(/^Outros:\s*/i, '');
-    } else if (opcoesDisponiveis.includes(funcaoAtual)) {
-        funcaoSelect.value = funcaoAtual;
-        verificarFuncaoOutrosEdicao();
-    } else if (funcaoAtual) {
-        funcaoSelect.value = 'Outros';
-        verificarFuncaoOutrosEdicao();
-        document.getElementById('edit-usr-funcao-outros').value = funcaoAtual;
+    for (const f of funcoesAtuais) {
+        if (f.startsWith('Outros:')) {
+            selecionadas.push('Outros');
+            textosOutros.push(f.replace(/^Outros:\s*/i, ''));
+        } else if (listaOpcoes.includes(f)) {
+            selecionadas.push(f);
+        } else {
+            selecionadas.push('Outros');
+            textosOutros.push(f);
+        }
     }
+
+    atualizarOpcoesFuncaoEdicao(selecionadas);
+    document.getElementById('edit-usr-funcao-outros').value = textosOutros.join('; ');
+    verificarFuncaoOutrosEdicao();
 
     document.getElementById('modal-editar-usuario').classList.remove('hidden');
 }
@@ -792,11 +816,11 @@ document.getElementById('form-editar-usuario').addEventListener('submit', async 
         const nome_completo = document.getElementById('edit-usr-completo').value.trim();
         const perfil = document.getElementById('edit-usr-papel').value;
         const omr = document.getElementById('edit-usr-omr').value;
+        const funcao_comissao = coletarFuncoesSelecionadas('edit-usr-funcao-chk', 'edit-usr-funcao-outros');
 
-        const funcaoSelecionada = document.getElementById('edit-usr-funcao').value;
-        const funcao_comissao = funcaoSelecionada === 'Outros'
-            ? `Outros: ${document.getElementById('edit-usr-funcao-outros').value.trim()}`
-            : funcaoSelecionada;
+        if (!funcao_comissao) {
+            throw new Error('Selecione pelo menos uma função na comissão.');
+        }
 
         const { error } = await supabaseClient
             .from('perfis')
@@ -2139,7 +2163,7 @@ function gerarRelatorioHistorico() {
 }
 
 // ==============================================================================
-// 12. CONTROLES DE CICLO E IMPEDIMENTOS (ADMIN)
+// 12. CONTROLES DE CICLO, IMPEDIMENTOS E VENCEDORES ANTERIORES (ADMIN)
 // ==============================================================================
 document.getElementById('form-novo-ciclo').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2185,6 +2209,9 @@ function renderizarPainelAdmin() {
         btnsFase.innerHTML = `
             <button onclick="encerrarFase1EClassificarTop5()" class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-4 py-2 rounded-lg text-xs shadow">
                 <i class="fa-solid fa-forward-step mr-1"></i> Forçar Encerramento da Fase 1 e Classificar Top 5
+            </button>
+            <button onclick="encerrarCicloComoHistorico()" class="bg-slate-700 hover:bg-slate-800 text-white font-semibold px-3 py-2 rounded-lg text-xs">
+                <i class="fa-solid fa-box-archive mr-1"></i> Encerrar como Histórico
             </button>`;
     } else if (cicloAtivo.fase_atual === 'JULGAMENTO') {
         txtFase.textContent = 'Fase 2 em andamento: Comissão Julgadora votando nos Top 5 de cada vila.';
@@ -2202,7 +2229,14 @@ function renderizarPainelAdmin() {
             <td class="p-3 text-xs font-semibold">${p.categoria === 'BLOCO_PADRAO' ? 'BLOCO • ALBATROZ' : `PNR • ${p.vila}`}</td>
             <td class="p-3 font-bold">${p.identificacao}</td>
             <td class="p-3 text-xs text-slate-600">${p.categoria !== 'BLOCO_PADRAO' && p.permissionario_nome ? p.permissionario_nome : '—'}</td>
-            <td class="p-3 text-xs">${p.bloqueado_vencedor_anterior ? '<span class="text-red-600 font-bold">Sim (Bloqueado)</span>' : 'Não'}</td>
+            <td class="p-3 text-xs">
+                ${p.bloqueado_vencedor_anterior
+                    ? `<span class="text-red-600 font-bold mr-2">Sim (Bloqueado)</span>
+                       <button onclick="alternarBloqueioVencedorAnterior('${p.participacao_id}', false)" class="text-[11px] underline text-slate-500 hover:text-slate-800">Desbloquear</button>`
+                    : `<span class="text-slate-500 mr-2">Não</span>
+                       <button onclick="alternarBloqueioVencedorAnterior('${p.participacao_id}', true)" class="text-[11px] underline text-amber-700 hover:text-amber-900">Bloquear</button>`
+                }
+            </td>
             <td class="p-3 text-center">
                 <input type="checkbox" ${p.notificado_ultimos_6m ? 'checked' : ''}
                     onchange="alternarNotificacao6m('${p.participacao_id}', this.checked)"
@@ -2210,6 +2244,27 @@ function renderizarPainelAdmin() {
             </td>
         </tr>
     `).join('');
+}
+
+async function encerrarCicloComoHistorico() {
+    if (!cicloAtivo) return;
+    if (!confirm(`Deseja encerrar o ciclo "${cicloAtivo.descricao}" como Histórico? Use esta opção apenas para ciclos passados onde os vencedores são lançados manualmente.`)) return;
+    await alterarFaseCiclo('ENCERRADO');
+    mostrarToast(`Ciclo "${cicloAtivo.descricao}" encerrado como histórico.`);
+}
+
+async function alternarBloqueioVencedorAnterior(participacaoId, bloquear) {
+    const { error } = await supabaseClient
+        .from('participacoes')
+        .update({
+            bloqueado_vencedor_anterior: bloquear,
+            motivo_bloqueio: bloquear ? 'Vencedor do ciclo anterior (lançamento manual).' : null
+        })
+        .eq('id', participacaoId);
+
+    if (error) return mostrarToast('Erro ao atualizar bloqueio de vencedor anterior.', 'erro');
+    mostrarToast(bloquear ? 'Unidade bloqueada como vencedora anterior.' : 'Bloqueio removido.');
+    await carregarDadosDoCiclo();
 }
 
 async function alternarNotificacao6m(participacaoId, marcado) {
@@ -2235,3 +2290,122 @@ async function alterarFaseCiclo(novaFase) {
     await supabaseClient.from('ciclos').update({ fase_atual: novaFase }).eq('id', cicloAtivo.id);
     await carregarCiclos();
 }
+
+// --- Modal: Cadastrar Vencedor do Ciclo Anterior (Manual / Histórico) ---
+function abrirModalVencedorAnterior() {
+    if (ciclosLista.length === 0) {
+        mostrarToast('Crie primeiro o ciclo (ex: 2º Semestre / 2025) para poder registrar os vencedores.', 'erro');
+        return;
+    }
+
+    const selectCiclo = document.getElementById('va-ciclo-id');
+    selectCiclo.innerHTML = '';
+    ciclosLista.forEach(c => {
+        selectCiclo.add(new Option(`${c.descricao} (${c.fase_atual === 'ENCERRADO' ? 'Encerrado' : 'Aberto'})`, c.id));
+    });
+
+    if (cicloAtivo?.ciclo_anterior_id) {
+        selectCiclo.value = cicloAtivo.ciclo_anterior_id;
+    } else if (cicloAtivo) {
+        selectCiclo.value = cicloAtivo.id;
+    }
+
+    document.getElementById('form-vencedor-anterior').reset();
+    ajustarModalVencedorAnterior();
+    document.getElementById('modal-vencedor-anterior').classList.remove('hidden');
+}
+
+function ajustarModalVencedorAnterior() {
+    const cat = document.getElementById('va-categoria').value;
+    const vilaSelect = document.getElementById('va-vila');
+    const grupoPerm = document.getElementById('grupo-va-permissionario');
+    const lblId = document.getElementById('lbl-va-identificacao');
+    const colocacaoSelect = document.getElementById('va-colocacao');
+
+    if (cat === 'BLOCO_PADRAO') {
+        vilaSelect.value = 'ALBATROZ';
+        vilaSelect.disabled = true;
+        grupoPerm.classList.add('hidden');
+        lblId.textContent = 'Identificação do Bloco';
+        colocacaoSelect.value = '1';
+        colocacaoSelect.disabled = true;
+    } else {
+        vilaSelect.disabled = false;
+        grupoPerm.classList.remove('hidden');
+        lblId.textContent = 'Identificação do PNR';
+        colocacaoSelect.disabled = false;
+    }
+}
+
+document.getElementById('form-vencedor-anterior').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-salvar-va');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
+
+    try {
+        const cicloId = document.getElementById('va-ciclo-id').value;
+        const categoria = document.getElementById('va-categoria').value;
+        const vila = categoria === 'BLOCO_PADRAO' ? 'ALBATROZ' : document.getElementById('va-vila').value;
+        const omr = vila === 'CIABA' ? 'CIABA' : 'BNVC';
+        const identificacao = document.getElementById('va-identificacao').value.trim();
+        const colocacao = parseInt(document.getElementById('va-colocacao').value, 10);
+        const permPosto = categoria === 'PNR_PADRAO' ? (document.getElementById('va-perm-posto').value.trim().toUpperCase() || null) : null;
+        const permNome = categoria === 'PNR_PADRAO' ? (document.getElementById('va-perm-nome').value.trim() || null) : null;
+
+        // 1. Garante que o imóvel exista na tabela imoveis
+        const { data: imovelData, error: imovelErr } = await supabaseClient
+            .from('imoveis')
+            .upsert({
+                categoria,
+                vila,
+                omr,
+                identificacao,
+                permissionario_posto: permPosto,
+                permissionario_nome: permNome
+            }, { onConflict: 'vila,identificacao' })
+            .select()
+            .single();
+
+        if (imovelErr) throw imovelErr;
+
+        // 2. Insere ou atualiza a participação no ciclo como vencedor homologado
+        const { data: partExistente } = await supabaseClient
+            .from('participacoes')
+            .select('id')
+            .eq('ciclo_id', cicloId)
+            .eq('imovel_id', imovelData.id)
+            .maybeSingle();
+
+        if (partExistente?.id) {
+            const { error: upErr } = await supabaseClient
+                .from('participacoes')
+                .update({
+                    classificado_fase_2: true,
+                    colocacao_final: colocacao
+                })
+                .eq('id', partExistente.id);
+            if (upErr) throw upErr;
+        } else {
+            const { error: inErr } = await supabaseClient
+                .from('participacoes')
+                .insert({
+                    ciclo_id: cicloId,
+                    imovel_id: imovelData.id,
+                    cadastrado_por: usuarioAtual.id,
+                    classificado_fase_2: true,
+                    colocacao_final: colocacao
+                });
+            if (inErr) throw inErr;
+        }
+
+        mostrarToast(`Vencedor (${colocacao}º lugar) "${identificacao}" registrado com sucesso!`);
+        fecharModal('modal-vencedor-anterior');
+        await carregarDadosDoCiclo();
+    } catch (err) {
+        mostrarToast(err.message || 'Erro ao cadastrar vencedor anterior.', 'erro');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Vencedor';
+    }
+});

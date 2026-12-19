@@ -48,7 +48,7 @@
                 <div class="flex items-center gap-2.5 pl-2 border-l border-blue-800">
                     <div class="text-right">
                         <p id="user-nome-guerra" class="text-xs font-extrabold text-white leading-tight">Militar</p>
-                        <p id="user-perfil-badge" class="text-[11px] text-blue-200 leading-tight">Perfil</p>
+                        <p id="user-perfil-badge" class="text-[11px] text-blue-200 leading-tight max-w-[260px] truncate">Perfil</p>
                     </div>
                     <button type="button" id="btn-sair-sistema" onclick="realizarLogoutSistema()" title="Sair do Sistema"
                         class="w-9 h-9 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center text-xs shadow transition cursor-pointer">
@@ -154,11 +154,15 @@
 
             <!-- Controle de Impedimentos / Notificações nos últimos 6 meses -->
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="px-5 py-3.5 bg-slate-50 border-b flex items-center justify-between">
+                <div class="px-5 py-3.5 bg-slate-50 border-b flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h3 class="text-sm font-extrabold text-blue-950">Controle de Elegibilidade e Notificações (Últimos 6 Meses)</h3>
-                        <p class="text-xs text-slate-500">Marque unidades notificadas pela OMR ou já bloqueadas por premiação anterior.</p>
+                        <p class="text-xs text-slate-500">Marque unidades notificadas pela OMR ou cadastre manualmente os vencedores do ciclo anterior.</p>
                     </div>
+                    <button type="button" onclick="abrirModalVencedorAnterior()"
+                        class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-3.5 py-2 rounded-lg text-xs shadow flex items-center gap-1.5 shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-trophy"></i> Cadastrar Vencedor Anterior
+                    </button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
@@ -241,7 +245,7 @@
                                 <th class="p-3">Militar</th>
                                 <th class="p-3">Nome Completo / E-mail</th>
                                 <th class="p-3">Perfil / OMR</th>
-                                <th class="p-3">Função na Comissão</th>
+                                <th class="p-3">Função(ões) na Comissão</th>
                                 <th class="p-3 text-center">Status</th>
                                 <th class="p-3 text-right">Ações</th>
                             </tr>
@@ -669,11 +673,11 @@
     </div>
 
     <!-- =========================================================================
-         MODAL 5: EDITAR USUÁRIO (ADMIN)
+         MODAL 5: EDITAR USUÁRIO (ADMIN) — COM MÚLTIPLAS FUNÇÕES (CHECKBOXES)
     ========================================================================== -->
     <div id="modal-editar-usuario" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
-            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between shrink-0">
                 <div>
                     <h3 class="font-bold text-base"><i class="fa-solid fa-user-pen mr-2 text-amber-400"></i>Editar Dados do Usuário</h3>
                     <p id="edit-usr-subtitulo" class="text-xs text-blue-200 mt-0.5"></p>
@@ -683,7 +687,7 @@
                 </button>
             </div>
 
-            <form id="form-editar-usuario" class="p-5 space-y-4">
+            <form id="form-editar-usuario" class="p-5 overflow-y-auto space-y-4">
                 <input type="hidden" id="edit-usr-id">
 
                 <div class="grid grid-cols-2 gap-3">
@@ -744,14 +748,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função na Comissão</label>
-                    <select id="edit-usr-funcao" onchange="verificarFuncaoOutrosEdicao()"
-                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                    </select>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função(ões) na Comissão</label>
+                    <p class="text-[11px] text-slate-500 mb-2">Você pode marcar mais de uma função. O usuário votará uma única vez.</p>
+                    <div id="edit-usr-funcao-container" class="border border-slate-300 rounded-xl p-3 bg-slate-50 space-y-2 max-h-48 overflow-y-auto"></div>
                 </div>
 
                 <div id="box-edit-usr-funcao-outros" class="hidden">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função ("Outros")</label>
                     <input type="text" id="edit-usr-funcao-outros" placeholder="Digite a função na comissão..."
                         class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 </div>
@@ -771,7 +774,7 @@
     </div>
 
     <!-- =========================================================================
-         MODAL 6: CADASTRAR NOVO USUÁRIO (JANELA MODAL)
+         MODAL 6: CADASTRAR NOVO USUÁRIO — COM MÚLTIPLAS FUNÇÕES (CHECKBOXES)
     ========================================================================== -->
     <div id="modal-novo-usuario" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
@@ -852,14 +855,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função na Comissão</label>
-                    <select id="usr-funcao" onchange="verificarFuncaoOutros()"
-                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                    </select>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de Membro / Função(ões) na Comissão</label>
+                    <p class="text-[11px] text-slate-500 mb-2">Você pode marcar mais de uma função. O usuário votará uma única vez.</p>
+                    <div id="usr-funcao-container" class="border border-slate-300 rounded-xl p-3 bg-slate-50 space-y-2 max-h-48 overflow-y-auto"></div>
                 </div>
 
                 <div id="box-usr-funcao-outros" class="hidden">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Especifique a Função ("Outros")</label>
                     <input type="text" id="usr-funcao-outros" placeholder="Descreva a função..."
                         class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 </div>
@@ -878,6 +880,93 @@
         </div>
     </div>
 
+    <!-- =========================================================================
+         MODAL 7: CADASTRAR VENCEDOR DO CICLO ANTERIOR (HISTÓRICO / BLOQUEIO)
+    ========================================================================== -->
+    <div id="modal-vencedor-anterior" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-blue-950 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-base"><i class="fa-solid fa-trophy mr-2 text-amber-400"></i>Cadastrar Vencedor Anterior</h3>
+                    <p class="text-xs text-blue-200 mt-0.5">Registre manualmente vencedores passados para histórico e bloqueio automático.</p>
+                </div>
+                <button type="button" onclick="fecharModal('modal-vencedor-anterior')" class="text-blue-200 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-vencedor-anterior" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Ciclo do Vencedor (Ex: Ciclo Histórico / Anterior)</label>
+                    <select id="va-ciclo-id" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+                    <p class="text-[11px] text-slate-500 mt-1">Dica: Você pode criar o ciclo passado (ex: 2º Semestre / 2025) e clicar em "Encerrar como Histórico".</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Categoria</label>
+                        <select id="va-categoria" onchange="ajustarModalVencedorAnterior()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="PNR_PADRAO">PNR Padrão</option>
+                            <option value="BLOCO_PADRAO">Bloco Padrão</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Vila Naval</label>
+                        <select id="va-vila" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="ESPADARTE">Espadarte</option>
+                            <option value="ALBATROZ">Albatroz</option>
+                            <option value="VELEIRO">Veleiro</option>
+                            <option value="UMI">UMI</option>
+                            <option value="CIABA">CIABA</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-2">
+                        <label id="lbl-va-identificacao" class="block text-xs font-bold text-slate-700 mb-1">Identificação do PNR</label>
+                        <input type="text" id="va-identificacao" required placeholder="Ex: Casa 14 - Rua B"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Colocação</label>
+                        <select id="va-colocacao" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                            <option value="1">1º Lugar</option>
+                            <option value="2">2º Lugar</option>
+                            <option value="3">3º Lugar</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="grupo-va-permissionario" class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Posto/Grad.</label>
+                        <input type="text" id="va-perm-posto" placeholder="Ex: CT, SO"
+                            oninput="this.value = this.value.toUpperCase()"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome do Permissionário</label>
+                        <input type="text" id="va-perm-nome" placeholder="Opcional"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="fecharModal('modal-vencedor-anterior')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-va"
+                        class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold px-5 py-2.5 rounded-lg text-xs shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> Salvar Vencedor
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- TOAST DE NOTIFICAÇÃO -->
     <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white no-print"></div>
 
@@ -886,4 +975,3 @@
     <script src="js/app.js"></script>
 </body>
 </html>
-```[cite: 6]
